@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KuralDesk AI (குரல்டெஸ்க் AI) — Voice-First Kirana POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: rgba(255, 255, 255, 0.09);
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.35);
+      --emerald: #10b981;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 25%, #162038 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Minimal Top Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+    }
+
+    .brand h1 {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .key-status {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      cursor: pointer;
+    }
+
+    .key-status.connected {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    /* Center Stage: Giant Mic + AI Reply */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 22px 72px;
+      text-align: center;
+      position: relative;
+    }
+
+    .status-badge {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 24px;
+      transition: all 0.25s ease;
+    }
+
+    .status-badge.listening {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+
+    .status-badge.speaking {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--emerald);
+      color: #6ee7b7;
+    }
+
+    /* Giant Mic Orb */
+    .mic-wrapper {
+      position: relative;
+      width: 192px;
+      height: 192px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 26px;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mic-wrapper.listening .pulse-ring {
+      border-color: var(--danger);
+      animation: ripple 1.6s infinite ease-out;
+    }
+
+    .mic-wrapper.listening .pulse-ring:nth-child(2) {
+      animation-delay: 0.55s;
+    }
+
+    @keyframes ripple {
+      0% { transform: scale(0.95); opacity: 0.85; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+
+    .mic-btn {
+      width: 166px;
+      height: 166px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(145deg, #fbbf24, #d97706);
+      box-shadow: 0 18px 45px var(--accent-glow), inset 0 2px 6px rgba(255,255,255,0.45);
+      color: #090d16;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.25s ease, box-shadow 0.25s ease;
+      z-index: 2;
+    }
+
+    .mic-btn:active {
+      transform: scale(0.94);
+    }
+
+    .mic-wrapper.listening .mic-btn {
+      background: linear-gradient(145deg, #f87171, #dc2626);
+      box-shadow: 0 18px 50px rgba(239, 68, 68, 0.5);
+      color: #fff;
+    }
+
+    .mic-icon {
+      width: 56px;
+      height: 56px;
+    }
+
+    .mic-label {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    /* Live Spoken & AI Reply Box */
+    .dialogue-card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 20px;
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .user-heard {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .ai-reply {
+      font-size: 1.16rem;
+      font-weight: 700;
+      line-height: 1.55;
+      color: #fff;
+    }
+
+    /* Quick Demo Phrases */
+    .quick-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      width: 100%;
+      max-width: 460px;
+      padding: 14px 2px 4px;
+      scrollbar-width: none;
+    }
+    .quick-chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip:active { background: rgba(245, 158, 11, 0.25); }
+
+    /* Swipe-Up Statistical Bottom Sheet */
+    .drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 82dvh;
+      background: #0f172a;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 28px 28px 0 0;
+      transform: translateY(calc(100% - 64px));
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .drawer.open {
+      transform: translateY(0);
+    }
+
+    .drawer-handle-area {
+      height: 64px;
+      padding: 10px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+
+    .pill {
+      width: 44px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.28);
+      margin-bottom: 8px;
+    }
+
+    .handle-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 20px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .kpi-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .kpi-lbl {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .list-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .row:last-child { border-bottom: none; }
+
+    .low-badge {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+
+    /* API Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal.show { display: grid; }
+    .modal-card {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-card input {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+    .save-btn {
+      flex: 1;
+      background: var(--accent);
+      color: #090d16;
+      border: none;
+      padding: 12px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .reset-btn {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>KuralDesk AI</h1>
+        <span>அண்ணாச்சி கடை உதவியாளர்</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="key-status" id="keyStatusBadge">Key Not Set • Offline Tamil</div>
+      <button class="icon-btn" id="settingsBtn" title="Gemini API Settings">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-badge" id="statusBadge">தயார் — பட்டனை அழுத்தி பேசுங்க</div>
+
+    <div class="mic-wrapper" id="micWrapper">
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring"></div>
+      <button class="mic-btn" id="micBtn" aria-label="Tap to Speak">
+        <svg class="mic-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08a6.993 6.993 0 0 0 5.91-5.78c.1-.6-.39-1.14-1-1.14z"/>
+        </svg>
+        <span class="mic-label" id="micLabel">பேசுங்க</span>
+      </button>
+    </div>
+
+    <div class="dialogue-card">
+      <div class="user-heard" id="userHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+      <div class="ai-reply" id="aiReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
+    </div>
+
+    <!-- One-tap Tamil & Tanglish Slang Demo Chips -->
+    <div class="quick-chips">
+      <button class="chip" onclick="processCommand('பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?')">📦 பொன்னி அரிசி ஸ்டாக்?</button>
+      <button class="chip" onclick="processCommand('முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு, ஒரு கட்டு கீரை கடன் எழுது')">🧾 முருகன் கடன் பில்</button>
+      <button class="chip" onclick="processCommand('20 கிலோ சர்க்கரை ஸ்டாக் வந்துருக்கு கிலோ 42 ரூபாய்')">➕ 20kg சர்க்கரை வரவு</button>
+      <button class="chip" onclick="processCommand('இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?')">📊 இன்னைக்கு கணக்கு</button>
+    </div>
+  </main>
+
+  <!-- Swipe-Up Statistical Bottom Sheet -->
+  <section class="drawer" id="drawer">
+    <div class="drawer-handle-area" id="drawerHandle">
+      <div class="pill"></div>
+      <div class="handle-title" id="handleTitle">▲ கடை கணக்கு & ஸ்டாக் (மேலே இழுக்கவும்)</div>
+    </div>
+
+    <div class="drawer-body">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val" id="kpiSales">₹0</div>
+          <div class="kpi-lbl">இன்றைய விற்பனை</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" id="kpiUdhaar" style="color:#f87171;">₹0</div>
+          <div class="kpi-lbl">மொத்த கடன்</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val" id="kpiBills" style="color:#34d399;">0</div>
+          <div class="kpi-lbl">பில்கள்</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>📦 இருப்பு (Live Stock)</span><span>விலை / அளவு</span></div>
+        <div class="list-box" id="stockList"></div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>📒 கடன் விவரம் (Udhaar)</span><span>பாக்கி</span></div>
+        <div class="list-box" id="udhaarList"></div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>🕒 சமீபத்திய பதிவுகள்</span><span>நேரம்</span></div>
+        <div class="list-box" id="txList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gemini API Key Settings Modal -->
+  <div class="modal" id="apiModal">
+    <div class="modal-card">
+      <h3 style="font-size:1.05rem;">KuralDesk AI — Gemini 2.5 Flash Key</h3>
+      <p style="font-size:0.82rem; color:var(--muted); line-height:1.45;">
+        <strong>Status:</strong> <span id="modalKeyNotice">Gemini API key not set — using built-in Offline Tamil Slang Engine.</span>
+      </p>
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy... (Optional)" />
+      <div class="btn-row">
+        <button class="save-btn" id="saveKeyBtn">Save Key</button>
+        <button class="reset-btn" id="resetDemoBtn" title="Reset Demo Data">Reset DB</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultState = {
+      inventory: {
+        ponni_rice: { name: "பொன்னி அரிசி", qty: 50, unit: "கிலோ", price: 50, low: 10 },
+        toor_dal:   { name: "துவரம் பருப்பு", qty: 12, unit: "கிலோ", price: 140, low: 3 },
+        sugar:      { name: "சர்க்கரை", qty: 15, unit: "கிலோ", price: 42, low: 5 },
+        keerai:     { name: "கீரை கட்டு", qty: 20, unit: "கட்டு", price: 15, low: 5 },
+        oil:        { name: "சமையல் எண்ணெய்", qty: 8, unit: "லிட்டர்", price: 135, low: 3 }
+      },
+      udhaar: {
+        "முருகன்": 250,
+        "செல்வம்": 120
+      },
+      transactions: [
+        { desc: "பொன்னி அரிசி 2 கிலோ (ரொக்கம்)", amount: 100, time: "09:15 AM" }
+      ],
+      todaySales: 100,
+      billCount: 1
+    };
+
+    let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
+    let geminiKey = localStorage.getItem("kuraldesk_gemini_key") || "";
+
+    function updateKeyStatusUI() {
+      const badge = document.getElementById("keyStatusBadge");
+      const notice = document.getElementById("modalKeyNotice");
+      if (geminiKey) {
+        badge.textContent = "Gemini 2.5 Flash Active";
+        badge.classList.add("connected");
+        notice.textContent = "Gemini API key configured. Cloud Tamil Slang NLP is active.";
+      } else {
+        badge.textContent = "Key Not Set • Offline Tamil";
+        badge.classList.remove("connected");
+        notice.textContent = "Gemini API key not set — running on built-in Offline Tamil Slang Engine.";
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem("kuraldesk_db_v1", JSON.stringify(state));
+      renderLedger();
+    }
+
+    function renderLedger() {
+      document.getElementById("kpiSales").textContent = `₹${state.todaySales}`;
+      const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
+      document.getElementById("kpiUdhaar").textContent = `₹${totalUdhaar}`;
+      document.getElementById("kpiBills").textContent = state.billCount;
+
+      document.getElementById("stockList").innerHTML = Object.values(state.inventory).map(item => `
+        <div class="row">
+          <div>
+            <strong>${item.name}</strong>
+            ${item.qty <= item.low ? '<span class="low-badge">கம்மி</span>' : ''}
+          </div>
+          <div>₹${item.price} • <strong>${item.qty} ${item.unit}</strong></div>
+        </div>
+      `).join("");
+
+      const entries = Object.entries(state.udhaar);
+      document.getElementById("udhaarList").innerHTML = entries.length
+        ? entries.map(([person, amt]) => `
+            <div class="row">
+              <strong>${person}</strong>
+              <span style="color:#fca5a5; font-weight:800;">₹${amt}</span>
+            </div>
+          `).join("")
+        : `<div class="row" style="color:var(--muted);">கடன் பாக்கி இல்லை</div>`;
+
+      document.getElementById("txList").innerHTML = state.transactions.slice(0, 6).map(tx => `
+        <div class="row">
+          <span>${tx.desc}</span>
+          <span style="color:var(--muted); font-size:0.8rem;">${tx.time}</span>
+        </div>
+      `).join("");
+    }
+
+    function speakTamil(text) {
+      document.getElementById("aiReply").textContent = text;
+      const badge = document.getElementById("statusBadge");
+      if (!("speechSynthesis" in window)) return;
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "ta-IN";
+      utter.rate = 0.98;
+
+      utter.onstart = () => {
+        badge.textContent = "🔊 AI பதில் சொல்கிறது...";
+        badge.className = "status-badge speaking";
+      };
+      utter.onend = () => {
+        badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
+        badge.className = "status-badge";
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function processCommand(spokenText) {
+      document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${spokenText}"`;
+      document.getElementById("statusBadge").textContent = "⚡ கணக்கு போடுகிறது...";
+
+      if (geminiKey) {
+        try {
+          const prompt = `You are KuralDesk AI, a street-smart, respectful Tamil Kirana shop assistant speaking ONLY in natural colloquial Tamil (Madurai/Chennai Annachi slang). Never use English words in tamil_reply.
+Current Store DB: ${JSON.stringify(state)}
+Shopkeeper said: "${spokenText}"
+
+Normalize Tamil/Tanglish local units: "அரை கிலோ" / "arai kilo" = 0.5, "கால் கிலோ" / "kaal kilo" = 0.25, "முக்கால் கிலோ" / "mukaal kilo" = 0.75, "கட்டு" / "kattu" = 1.
+Return ONLY valid JSON:
+{
+  "action": "SALE" | "RESTOCK" | "STOCK_QUERY" | "STATS_QUERY",
+  "updates": [
+    { "key": "ponni_rice|toor_dal|sugar|keerai|oil", "qty_delta": number, "new_price": number|null }
+  ],
+  "sale_amount": number,
+  "udhaar_customer": string|null,
+  "tx_summary": string,
+  "tamil_reply": "Natural colloquial Tamil reply addressing Annachi"
+}`;
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          const data = await res.json();
+          const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+          executeMcpTools(parsed);
+          return;
+        } catch (err) {
+          console.warn("Falling back to offline Tamil engine:", err);
+        }
+      }
+
+      // Deterministic Offline Tamil & Tanglish Slang MCP Engine (Zero-Key Guarantee)
+      const lower = spokenText.toLowerCase();
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (lower.includes("ஸ்டாக்") || lower.includes("எவ்ளோ இருக்கு") || lower.includes("stock")) {
+        const item = lower.includes("பருப்பு") || lower.includes("dal") ? state.inventory.toor_dal
+                   : lower.includes("சர்க்கரை") || lower.includes("sugar") ? state.inventory.sugar
+                   : lower.includes("எண்ணெய்") || lower.includes("oil") ? state.inventory.oil
+                   : lower.includes("கீரை") || lower.includes("keerai") ? state.inventory.keerai
+                   : state.inventory.ponni_rice;
+        speakTamil(`அண்ணாச்சி, ${item.name} இப்போ ${item.qty} ${item.unit} இருப்பு இருக்கு. கிலோ ${item.price} ரூபாய்.`);
+        return;
+      }
+
+      if (lower.includes("வந்துருக்கு") || lower.includes("வந்திருக்கு") || lower.includes("வரவு") || lower.includes("சேர்") || lower.includes("added")) {
+        const qtyMatch = spokenText.match(/(\d+(\.\d+)?)/);
+        const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 20;
+        const item = lower.includes("பொன்னி") || lower.includes("rice") ? state.inventory.ponni_rice
+                   : lower.includes("பருப்பு") || lower.includes("dal") ? state.inventory.toor_dal
+                   : state.inventory.sugar;
+        item.qty += qty;
+        state.transactions.unshift({ desc: `+${qty} ${item.unit} ${item.name} வரவு`, amount: 0, time: nowTime });
+        saveState();
+        speakTamil(`சரி அண்ணாச்சி, ${qty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.`);
+        return;
+      }
+
+      if (lower.includes("வியாபாரம்") || lower.includes("மொத்த") || lower.includes("கணக்கு") || lower.includes("total") || lower.includes("sales")) {
+        const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
+        const lowItems = Object.values(state.inventory).filter(i => i.qty <= i.low).map(i => i.name);
+        const lowAlert = lowItems.length ? ` ${lowItems.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
+        speakTamil(`இன்னைக்கு மொத்தம் ${state.todaySales} ரூபாய் வியாபாரம் அண்ணாச்சி. மொத்த கடன் பாக்கி ${totalUdhaar} ரூபாய்.${lowAlert}`);
+        return;
+      }
+
+      // Multi-item Sale + Local Tamil/Tanglish Unit Parsing + Udhaar Logging
+      let billTotal = 0;
+      let summaryParts = [];
+
+      const extractQty = (segment, fallback) => {
+        if (segment.includes("அரை") || segment.includes("arai")) return 0.5;
+        if (segment.includes("கால்") || segment.includes("kaal")) return 0.25;
+        if (segment.includes("முக்கால்") || segment.includes("mukaal")) return 0.75;
+        const m = segment.match(/(\d+(\.\d+)?)/);
+        return m ? parseFloat(m[1]) : fallback;
+      };
+
+      if (lower.includes("பொன்னி") || lower.includes("அரிசி") || lower.includes("rice")) {
+        const seg = lower.includes("அரிசி") ? lower.split("அரிசி")[0] : lower.split("rice")[0];
+        const q = extractQty(seg, 1);
+        state.inventory.ponni_rice.qty = Math.max(0, +(state.inventory.ponni_rice.qty - q).toFixed(2));
+        billTotal += q * state.inventory.ponni_rice.price;
+        summaryParts.push(`${q} கிலோ பொன்னி அரிசி`);
+      }
+      if (lower.includes("பருப்பு") || lower.includes("dal")) {
+        const raw = lower.includes("பருப்பு") ? lower.split("பருப்பு")[0] : lower.split("dal")[0];
+        const beforeDal = raw.split(",").pop();
+        const q = extractQty(beforeDal, 0.5);
+        state.inventory.toor_dal.qty = Math.max(0, +(state.inventory.toor_dal.qty - q).toFixed(2));
+        billTotal += q * state.inventory.toor_dal.price;
+        summaryParts.push(`${q} கிலோ துவரம் பருப்பு`);
+      }
+      if (lower.includes("கீரை") || lower.includes("keerai")) {
+        const q = 1;
+        state.inventory.keerai.qty = Math.max(0, state.inventory.keerai.qty - q);
+        billTotal += q * state.inventory.keerai.price;
+        summaryParts.push(`${q} கட்டு கீரை`);
+      }
+      if (billTotal === 0) {
+        state.inventory.ponni_rice.qty = Math.max(0, state.inventory.ponni_rice.qty - 1);
+        billTotal = state.inventory.ponni_rice.price;
+        summaryParts.push("1 கிலோ பொன்னி அரிசி");
+      }
+
+      const isUdhaar = lower.includes("கடன்") || lower.includes("உதார்") || lower.includes("udhaar") || lower.includes("முருகன்") || lower.includes("murugan") || lower.includes("செல்வம்");
+      const customer = (lower.includes("முருகன்") || lower.includes("murugan")) ? "முருகன்"
+                     : lower.includes("செல்வம்") ? "செல்வம்"
+                     : (isUdhaar ? "வாடிக்கையாளர்" : null);
+
+      state.todaySales += billTotal;
+      state.billCount += 1;
+
+      if (customer) {
+        state.udhaar[customer] = (state.udhaar[customer] || 0) + billTotal;
+        state.transactions.unshift({ desc: `${customer} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
+        saveState();
+        speakTamil(`${customer} கணக்குல ${billTotal} ரூபாய் கடன் எழுதிட்டேன் அண்ணாச்சி. பொன்னி அரிசி இன்னும் ${state.inventory.ponni_rice.qty} கிலோ இருக்கு.`);
+      } else {
+        state.transactions.unshift({ desc: `விற்பனை: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
+        saveState();
+        speakTamil(`மொத்தம் ${billTotal} ரூபாய் பில் போட்டாச்சு அண்ணாச்சி. ஸ்டாக் கழிச்சிட்டேன்.`);
+      }
+    }
+
+    function executeMcpTools(parsed) {
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (Array.isArray(parsed.updates)) {
+        parsed.updates.forEach(u => {
+          if (state.inventory[u.key]) {
+            state.inventory[u.key].qty = Math.max(0, +(state.inventory[u.key].qty + (u.qty_delta || 0)).toFixed(2));
+            if (u.new_price) state.inventory[u.key].price = u.new_price;
+          }
+        });
+      }
+      if (parsed.sale_amount > 0) {
+        state.todaySales += parsed.sale_amount;
+        state.billCount += 1;
+      }
+      if (parsed.udhaar_customer && parsed.sale_amount > 0) {
+        state.udhaar[parsed.udhaar_customer] = (state.udhaar[parsed.udhaar_customer] || 0) + parsed.sale_amount;
+      }
+      if (parsed.tx_summary) {
+        state.transactions.unshift({ desc: parsed.tx_summary, amount: parsed.sale_amount || 0, time: nowTime });
+      }
+      saveState();
+      speakTamil(parsed.tamil_reply);
+    }
+
+    // Tamil India Speech Recognition
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = "ta-IN";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        document.getElementById("micWrapper").classList.add("listening");
+        document.getElementById("micLabel").textContent = "கேட்கிறேன்...";
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = "🎙️ பேசுங்க அண்ணாச்சி...";
+        badge.className = "status-badge listening";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results).map(r => r[0].transcript).join("");
+        document.getElementById("userHeard").textContent = `"${transcript}"`;
+        if (event.results[0].isFinal) processCommand(transcript);
+      };
+
+      recognition.onerror = () => stopListening();
+      recognition.onend = () => stopListening();
+    }
+
+    function stopListening() {
+      isListening = false;
+      document.getElementById("micWrapper").classList.remove("listening");
+      document.getElementById("micLabel").textContent = "பேசுங்க";
+    }
+
+    document.getElementById("micBtn").addEventListener("click", () => {
+      if (!recognition) {
+        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள பட்டன்களை அழுத்திப் பாருங்க.");
+        return;
+      }
+      if (isListening) recognition.stop();
+      else recognition.start();
+    });
+
+    // Swipe-Up / Swipe-Down Drawer Gesture
+    const drawer = document.getElementById("drawer");
+    const handle = document.getElementById("drawerHandle");
+    let startY = 0;
+
+    const toggleDrawer = (forceOpen) => {
+      const open = forceOpen !== undefined ? forceOpen : !drawer.classList.contains("open");
+      drawer.classList.toggle("open", open);
+      document.getElementById("handleTitle").textContent = open
+        ? "▼ கீழே தள்ளவும் (Close Ledger)"
+        : "▲ கடை கணக்கு & ஸ்டாக் (மேலே இழுக்கவும்)";
+    };
+
+    handle.addEventListener("click", () => toggleDrawer());
+    drawer.addEventListener("touchstart", e => { startY = e.touches[0].clientY; }, { passive: true });
+    drawer.addEventListener("touchend", e => {
+      const diff = startY - e.changedTouches[0].clientY;
+      if (diff > 45) toggleDrawer(true);
+      else if (diff < -45) toggleDrawer(false);
+    });
+
+    // Settings & Key Status
+    const modal = document.getElementById("apiModal");
+    const openModal = () => {
+      document.getElementById("apiKeyInput").value = geminiKey;
+      updateKeyStatusUI();
+      modal.classList.add("show");
+    };
+    document.getElementById("settingsBtn").onclick = openModal;
+    document.getElementById("keyStatusBadge").onclick = openModal;
+    modal.onclick = e => { if (e.target === modal) modal.classList.remove("show"); };
+
+    document.getElementById("saveKeyBtn").onclick = () => {
+      geminiKey = document.getElementById("apiKeyInput").value.trim();
+      localStorage.setItem("kuraldesk_gemini_key", geminiKey);
+      updateKeyStatusUI();
+      modal.classList.remove("show");
+    };
+
+    document.getElementById("resetDemoBtn").onclick = () => {
+      state = structuredClone(defaultState);
+      saveState();
+      modal.classList.remove("show");
+      speakTamil("கணக்கு எல்லாம் புதுசா மாத்திட்டேன் அண்ணாச்சி.");
+    };
+
+    updateKeyStatusUI();
+    renderLedger();
+  </script>
+</body>
+</html>

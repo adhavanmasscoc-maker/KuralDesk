@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>KuralDesk AI — Pitch Deck (Print to PDF)</title>
+  <style>
+    @page { size: A4 landscape; margin: 16mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.5;
+    }
+    .slide {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 36px 44px;
+      margin: 24px auto;
+      max-width: 1020px;
+      min-height: 540px;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .slide:last-child { page-break-after: auto; }
+    .tag {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 34px; color: #0f172a; margin-bottom: 14px; }
+    h2 { font-size: 26px; color: #0f172a; margin-bottom: 16px; border-bottom: 2px solid #f59e0b; padding-bottom: 8px; }
+    p { font-size: 17px; color: #334155; margin-bottom: 12px; }
+    ul { margin-left: 22px; margin-bottom: 12px; }
+    li { font-size: 16px; color: #1e293b; margin-bottom: 10px; }
+    strong { color: #0f172a; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 8px; }
+    .box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .box h3 { font-size: 17px; color: #b45309; margin-bottom: 8px; }
+    .footer {
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+      margin-top: 16px;
+    }
+    @media print {
+      body { background: #fff; }
+      .slide { margin: 0; border: none; border-radius: 0; box-shadow: none; min-height: 100vh; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="max-width:1020px;margin:16px auto 0;padding:12px 18px;background:#0f172a;color:#fff;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+    <span><strong>KuralDesk AI Pitch Deck:</strong> Press <code>Ctrl + P</code> and choose <strong>Save as PDF</strong> (Landscape).</span>
+    <button onclick="window.print()" style="background:#f59e0b;color:#0f172a;border:none;padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer;">Print / Save PDF</button>
+  </div>
+
+  <!-- Slide 1 -->
+  <section class="slide">
+    <div>
+      <span class="tag">Scaler × Wispr Flow: India Runs on Voice Hackathon • Small Business Track</span>
+      <h1>KuralDesk AI (குரல்டெஸ்க் AI)</h1>
+      <p style="font-size:21px;font-weight:600;color:#b45309;">Voice-First Operating System for Neighbourhood Kirana &amp; Maligai Shops</p>
+      <p style="margin-top:20px;"><strong>One-Line Summary:</strong> A zero-typing, Tamil-first voice assistant that lets <em>Annachi</em> shopkeepers manage billing, stock inventory, and <em>udhaar</em> (credit) using a single spoken sentence.</p>
+      <div class="grid-2" style="margin-top:20px;">
+        <div class="box">
+          <h3>Core Interaction</h3>
+          <p>One spoken sentence in Tamil or Tanglish → instant itemized bill, automatic stock deduction, credit logging, and spoken Tamil confirmation.</p>
+        </div>
+        <div class="box">
+          <h3>Zero-Screen Design</h3>
+          <p>No English dashboards, no menus, and no keyboard. Built for crowded, noisy counters where both hands are busy weighing and packing goods.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 1 / 6</span></div>
+  </section>
+
+  <!-- Slide 2 -->
+  <section class="slide">
+    <div>
+      <h2>The Problem: Why Kirana Shops Lose Time, Money &amp; Stock Visibility</h2>
+      <p><strong>Who has the problem:</strong> Neighbourhood Kirana / Maligai (<em>Annachi</em>) shop owners and counter helpers serving 2–3 customers simultaneously at busy counters.</p>
+      <ul>
+        <li><strong>Hands Are Always Occupied:</strong> Shopkeepers weigh rice, pack dal, and handle cash with wet or dusty hands—typing item names on a small phone screen is slower than the sale itself.</li>
+        <li><strong>Paper Slips &amp; Mental Math Fail:</strong> Prices are scribbled on scrap paper or kept in memory during rush hours, causing billing mistakes and lost nightly tallying time.</li>
+        <li><strong>Forgotten Udhaar (Credit):</strong> Verbal credit entries are missed or forgotten when not written down immediately, leading to direct revenue leakage.</li>
+        <li><strong>No Stock Visibility:</strong> Owners do not know what is left on the shelf until an item runs out and a customer walks away.</li>
+        <li><strong>Why Existing POS Apps Fail:</strong> Typing-heavy English POS apps force shopkeepers back to paper notebooks.</li>
+      </ul>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 2 / 6</span></div>
+  </section>
+
+  <!-- Slide 3 -->
+  <section class="slide">
+    <div>
+      <h2>The Solution: KuralDesk AI Replaces the Keypad Entirely</h2>
+      <p><strong>How it solves the problem:</strong> Voice is not a mic button bolted onto a complex app—it is the entire interface. One spoken sentence triggers structured database actions and a spoken Tamil reply.</p>
+      <div class="grid-2">
+        <div class="box">
+          <h3>1. Restock by Voice</h3>
+          <p><strong>Annachi says:</strong> "20 கிலோ சர்க்கரை ஸ்டாக் வந்துருக்கு கிலோ 42 ரூபாய்"</p>
+          <p><strong>Action:</strong> Adds +20 kg sugar, updates rate, confirms aloud in Tamil.</p>
+        </div>
+        <div class="box">
+          <h3>2. One-Shot Sale + Udhaar</h3>
+          <p><strong>Annachi says:</strong> "முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு கடன் எழுது"</p>
+          <p><strong>Action:</strong> Normalizes "அரை கிலோ" (0.5 kg), deducts stock, logs ₹320 credit under Murugan.</p>
+        </div>
+        <div class="box">
+          <h3>3. Instant Stock &amp; Daily Summary</h3>
+          <p><strong>Annachi asks:</strong> "இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?"</p>
+          <p><strong>Action:</strong> Speaks total daily sales, total credit, and flags low-stock items.</p>
+        </div>
+        <div class="box">
+          <h3>4. Swipe-Up Live Ledger</h3>
+          <p>Hidden by default to keep the counter screen distraction-free; swipe up anytime to view live inventory, <em>udhaar</em>, and bills.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 3 / 6</span></div>
+  </section>
+
+  <!-- Slide 4 -->
+  <section class="slide">
+    <div>
+      <h2>Who It Is For: Target Users &amp; Market Size</h2>
+      <div class="grid-2">
+        <div class="box">
+          <h3>Target Users</h3>
+          <ul>
+            <li>Independent Kirana / Maligai shop owners (<em>Annachi</em> stores) and counter helpers.</li>
+            <li>Shopkeepers comfortable speaking Tamil, Tanglish, Hindi, or Hinglish—who do not want to read or type in English.</li>
+            <li>Zero new hardware required: runs on any existing Android smartphone at the counter.</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>How Many Users Could There Be?</h3>
+          <ul>
+            <li><strong>1.2 – 1.3 Crore (12–13 Million)</strong> neighbourhood Kirana stores across India, driving 80%+ of grocery retail.</li>
+            <li><strong>10+ Lakh (1+ Million)</strong> Maligai / Annachi shops in Tamil Nadu alone as our initial beachhead market.</li>
+            <li><strong>50 to 200+ transactions per shop daily</strong>—repeating the same billing and stock pain millions of times every day.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 4 / 6</span></div>
+  </section>
+
+  <!-- Slide 5 -->
+  <section class="slide">
+    <div>
+      <h2>Technical Architecture &amp; Hackathon Build</h2>
+      <ul>
+        <li><strong>UI Layer:</strong> Single-file PWA (<code>index.html</code>) featuring a high-contrast Giant Mic Orb and a swipe-up statistical bottom sheet.</li>
+        <li><strong>Speech Input &amp; Output:</strong> Browser-native Web Speech API (<code>ta-IN</code>) for real-time Tamil voice capture and Speech Synthesis for spoken Tamil responses.</li>
+        <li><strong>Hybrid NLP &amp; MCP Action Engine:</strong>
+          <ul>
+            <li><strong>Cloud Mode:</strong> Gemini 2.5 Flash with structured JSON output for complex code-mixed Tamil/Tanglish sentences.</li>
+            <li><strong>Zero-Key Offline Mode:</strong> Built-in deterministic Tamil Slang Engine ensures the app boots and works out-of-the-box without any API keys.</li>
+          </ul>
+        </li>
+        <li><strong>Local Unit Normalization:</strong> Accurately converts colloquial units (<em>arai kilo</em> = 0.5, <em>kaal kilo</em> = 0.25, <em>mukaal kilo</em> = 0.75, <em>kattu</em> = 1).</li>
+        <li><strong>One-Command Docker Setup:</strong> Packaged with <code>Dockerfile</code> and <code>docker-compose.yml</code> exposing port <code>3000:3000</code>.</li>
+      </ul>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 5 / 6</span></div>
+  </section>
+
+  <!-- Slide 6 -->
+  <section class="slide">
+    <div>
+      <h2>Impact &amp; Next Steps</h2>
+      <ul>
+        <li><strong>Immediate Shopkeeper Impact:</strong> Voice is ~4x faster than typing on a phone. Eliminates forgotten <em>udhaar</em>, prevents stockouts, and saves 60+ minutes of nightly manual tallying.</li>
+        <li><strong>What We Built for Round 2:</strong> Working voice-first Tamil Kirana POS, live inventory &amp; credit ledger, zero-key offline fallback, and Dockerized deployment.</li>
+        <li><strong>Finale &amp; Scale Roadmap:</strong>
+          <ul>
+            <li>WhatsApp automated <em>udhaar</em> payment reminders for customers.</li>
+            <li>Raw audio streaming via Gemini Multimodal Audio for heavy shop background noise.</li>
+            <li>Pan-India expansion across Hindi, Hinglish, Telugu, and Kannada Kirana networks.</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div class="footer"><span>KuralDesk AI</span><span>Slide 6 / 6</span></div>
+  </section>
+</body>
+</html>

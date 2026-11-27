@@ -1,0 +1,8 @@
+.env
+.git
+.gitignore
+README.md
+DEMO_SCRIPT.md
+pitch-deck.md
+pitch-deck.html
+*.pdf
