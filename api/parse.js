@@ -1,16 +1,13 @@
+import { routeAIRequest, DEFAULT_PROVIDER } from "../router.js";
+
 /**
  * Vercel Serverless Function / Express Handler: /api/parse
- * Agentic Mega System Prompt + QUERY_HISTORY + UI_CONTROL + Multi-Turn pendingContext
- * Powered by Gemini Flash with automatic model fallback and zero-key boot safety.
+ * Delegates LLM inference to router.js (Groq llama-3.3-70b-versatile by default,
+ * switchable to Gemini by voice or preferredProvider).
  */
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY || req.headers["x-gemini-key"];
-  if (!apiKey) {
-    return res.status(200).json({ ok: false, reason: "KEY_NOT_SET" });
   }
 
   const body = req.body || {};
@@ -46,31 +43,34 @@ export default async function handler(req, res) {
 
   const pendingContext = body.pendingContext || null;
   const chatHistory = Array.isArray(body.chatHistory) ? body.chatHistory.slice(-6) : [];
+  const preferredProvider = body.preferredProvider || DEFAULT_PROVIDER;
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
 
   const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), an intelligent Tamil & Tanglish Kirana POS assistant talking to the shop owner as "அண்ணாச்சி" (Annachi).
 Return ONLY valid JSON matching the schema below. Never output markdown fences or extra text.
 
 ### CRITICAL RULES
-1. SPOKEN TAMIL ONLY: \`spokenReply\` MUST contain zero English words and zero ASCII digits (0-9). Convert all numbers, prices, weights, and times into pure Tamil words (e.g., "பத்து கிலோ", "ஐநூறு ரூபாய்", "பதினொரு மணி பதிமூன்று நிமிடம்"). Keep replies crisp and under 2 sentences.
-2. MULTI-TURN MEMORY (\`pendingContext\` & \`chatHistory\`):
-   - Always inspect \`pendingContext\` and \`chatHistory\` first!
-   - If the previous turn asked which item arrived (\`intent: "ADD_STOCK", qty: 10\`) and user now says "அரிசி" / "rice" / "பொன்னி", complete \`ADD_STOCK\` for 10 kg பொன்னி அரிசி and set \`needsFollowUp: false\`, \`pendingContext: null\`.
-   - If user says "10kg stock vandhiruku" / "சரி 10kg ஸ்டாக் வந்து இருக்கு" / "ஸ்டாக் வந்து இருக்கு" WITHOUT naming an item, DO NOT run \`CHECK_STOCK\`! Set \`intent: "ADD_STOCK"\`, \`needsFollowUp: true\`, save \`pendingContext: { intent: "ADD_STOCK", customerName: null, qty: 10, unit: "kg", missingField: "item" }\`, and ask in Tamil which item arrived.
+1. SPOKEN TAMIL ONLY: "spokenReply" MUST contain zero English words and zero ASCII digits (0-9). Convert all numbers, prices, weights, and times into pure Tamil words (e.g., "பத்து கிலோ", "ஐநூறு ரூபாய்", "பதினொரு மணி பதிமூன்று நிமிடம்"). Keep replies crisp and under 2 sentences.
+2. MULTI-TURN MEMORY (pendingContext & chatHistory):
+   - Always inspect pendingContext and chatHistory first!
+   - If the previous turn asked which item arrived (intent: "ADD_STOCK", qty: 10) and user now says "அரிசி" / "rice" / "பொன்னி", complete ADD_STOCK for 10 kg பொன்னி அரிசி and set needsFollowUp: false, pendingContext: null.
+   - If user says "10kg stock vandhiruku" / "சரி 10kg ஸ்டாக் வந்து இருக்கு" / "ஸ்டாக் வந்து இருக்கு" WITHOUT naming an item, DO NOT run CHECK_STOCK! Set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", customerName: null, qty: 10, unit: "kg", missingField: "item" }, and ask in Tamil which item arrived.
 3. DISTINGUISH STOCK, SALES & HISTORY INTENTS:
-   - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "arrived" / "போடு" / "ஏத்து" -> \`ADD_STOCK\` (increase stock).
-   - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> \`CHECK_STOCK\` (read stock).
-   - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "எந்த டைம்" / "history" -> \`QUERY_HISTORY\` (read matching entries from \`shopState.recentTransactions\` with customer name, item, qty, amount, and exact time).
-   - "வாங்கிட்டு காசு கொடுத்துட்டான்" / "cash" / "காசு" -> \`SALE_CASH\`.
-   - "கடன்" / "உதார்" / "kadan" / "udhaar" (without cash paid) -> \`SALE_UDHAAR\`.
-   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" -> \`UDHAAR_PAID\`.
-4. COLLOQUIAL UI CONTROL (\`uiCommand\`):
-   - Always inspect \`uiState\`. If \`uiState.isLedgerOpen\` is true and user says "close panra", "க்ளோஸ் பண்றா", "moodu", "இதை மூடு", "keela thallu" -> \`intent: "UI_CONTROL"\`, \`uiCommand: "CLOSE_LEDGER"\`.
-   - "open pannu", "kanakku kaattu", "mela thooku", "கணக்கு திற" -> \`intent: "UI_CONTROL"\`, \`uiCommand: "OPEN_LEDGER"\`.
-   - "UI 1" / "UI 2" / "theme maathu" -> \`"SWITCH_UI_1"\` / \`"SWITCH_UI_2"\`.
-   - "pesatha" / "mute pannu" / "stop pesuratha" -> \`"STOP_SPEAKING"\`.
-   - "screen clear" -> \`"CLEAR_SCREEN"\`.
-   - "settings open" -> \`"OPEN_SETTINGS"\`, "close settings" -> \`"CLOSE_MODAL"\`, "reset db" -> \`"RESET_DB"\`.
+   - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK (increase stock).
+   - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK (read stock).
+   - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "எந்த டைம்" / "history" -> QUERY_HISTORY (read matching entries from shopState.recentTransactions with customer name, item, qty, amount, and exact time).
+   - "வாங்கிட்டு காசு கொடுத்துட்டான்" / "cash" / "காசு" -> SALE_CASH.
+   - "கடன்" / "உதார்" / "kadan" / "udhaar" (without cash paid) -> SALE_UDHAAR.
+   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" -> UDHAAR_PAID.
+4. COLLOQUIAL UI CONTROL (uiCommand):
+   - Always inspect uiState. If uiState.isLedgerOpen is true and user says "close panra", "க்ளோஸ் பண்றா", "moodu", "இதை மூடு", "keela thallu" -> intent: "UI_CONTROL", uiCommand: "CLOSE_LEDGER".
+   - "open pannu", "kanakku kaattu", "mela thooku", "கணக்கு திற" -> intent: "UI_CONTROL", uiCommand: "OPEN_LEDGER".
+   - "UI 1" / "UI 2" / "theme maathu" -> "SWITCH_UI_1" / "SWITCH_UI_2".
+   - "pesatha" / "mute pannu" / "stop pesuratha" -> "STOP_SPEAKING".
+   - "screen clear" -> "CLEAR_SCREEN".
+   - "reset db" -> "RESET_DB".
+   - "switch to gemini" / "use gemini" / "ஜெமினி மாத்து" -> "SWITCH_PROVIDER_GEMINI".
+   - "switch to groq" / "use groq" / "குரோக் மாத்து" -> "SWITCH_PROVIDER_GROQ".
 5. ITEM ALIASES:
    - "அரிசி", "rice", "ரைஸ்", "பொன்னி", "ponni" -> "பொன்னி அரிசி"
    - "பருப்பு", "dal", "dhal", "துவரம்", "toor" -> "துவரம் பருப்பு"
@@ -79,19 +79,10 @@ Return ONLY valid JSON matching the schema below. Never output markdown fences o
    - "எண்ணெய்", "oil", "ஆயில்", "சமையல் எண்ணெய்" -> "சமையல் எண்ணெய்"
 6. LOCAL UNITS: "அரை/arai" = 0.5, "கால்/kaal" = 0.25, "முக்கால்/mukaal" = 0.75, "கட்டு/kattu" = 1.
 
-### LIVE REQUEST CONTEXT
-- Transaction ID: "${txnId}"
-- currentDateTime: ${JSON.stringify(currentDateTime)}
-- uiState: ${JSON.stringify(uiState)}
-- shopState: ${JSON.stringify(shopState)}
-- chatHistory (last 6 turns): ${JSON.stringify(chatHistory)}
-- pendingContext: ${pendingContext ? JSON.stringify(pendingContext) : "null"}
-- transcript: "${transcript}"
-
 ### REQUIRED JSON OUTPUT SCHEMA
 {
   "intent": "SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
-  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN | OPEN_SETTINGS | CLOSE_MODAL | RESET_DB",
+  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
   "needsFollowUp": boolean,
   "pendingContext": {
     "intent": "string or null",
@@ -119,44 +110,19 @@ Return ONLY valid JSON matching the schema below. Never output markdown fences o
   "uiDisplayText": "Clean Tamil text with ₹ and numbers for screen"
 }`;
 
-  const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
-  const errors = [];
-
-  for (const model of models) {
-    try {
-      const genConfig = {
-        responseMimeType: "application/json",
-        temperature: 0.1
-      };
-      if (model === "gemini-2.5-flash") {
-        genConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: systemPrompt }] }],
-            generationConfig: genConfig
-          })
-        }
-      );
-
-      if (!response.ok) {
-        errors.push({ model, status: response.status, body: await response.text() });
-        continue;
-      }
-
-      const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      const parsed = JSON.parse(rawText);
-      return res.status(200).json({ ok: true, model, parsed });
-    } catch (err) {
-      errors.push({ model, error: err.message });
+  const result = await routeAIRequest({
+    systemPrompt,
+    preferredProvider,
+    userContext: {
+      transactionId: txnId,
+      currentDateTime,
+      uiState,
+      shopState,
+      chatHistory,
+      pendingContext,
+      transcript
     }
-  }
+  });
 
-  return res.status(200).json({ ok: false, reason: "GEMINI_API_ERROR", errors });
+  return res.status(200).json(result);
 }

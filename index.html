@@ -697,8 +697,6 @@
         <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
         <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
       </div>
-      <div class="key-status" id="keyStatusBadge">Key Not Set • Offline Tamil</div>
-      <button class="icon-btn" id="settingsBtn" title="Gemini API Settings">⚙️</button>
     </div>
   </header>
 
@@ -812,21 +810,6 @@
     </div>
   </section>
 
-  <!-- Optional Gemini API Key Modal -->
-  <div class="modal" id="apiModal">
-    <div class="modal-card">
-      <h3 style="font-size:1.05rem;">KuralDesk AI — Gemini 2.5 Flash</h3>
-      <p style="font-size:0.82rem; color:var(--muted); line-height:1.45;">
-        <strong>Status:</strong> <span id="modalKeyNotice">Checking server key...</span>
-      </p>
-      <input type="password" id="apiKeyInput" placeholder="AIzaSy... (Optional Override)" />
-      <div class="btn-row">
-        <button class="save-btn" id="saveKeyBtn">Save Key</button>
-        <button class="reset-btn" id="resetDemoBtn">Reset DB</button>
-      </div>
-    </div>
-  </div>
-
   <script>
     /**
      * Initial Kirana Store Ledger State.
@@ -853,7 +836,7 @@
 
     let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
-    let geminiKey = localStorage.getItem("kuraldesk_gemini_key") || "";
+    let activeProvider = localStorage.getItem("kuraldesk_provider") || "groq";
     let lastTamilReply = "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?";
     let cachedVoices = [];
 
@@ -888,26 +871,6 @@
       const loadVoices = () => { cachedVoices = window.speechSynthesis.getVoices(); };
       loadVoices();
       window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    /**
-     * Updates the header badge and settings modal to reflect API key state.
-     * @param {boolean} serverActive - True when Vercel /api/parse has a configured key.
-     */
-    function updateKeyStatusUI(serverActive = false) {
-      const badge = document.getElementById("keyStatusBadge");
-      const notice = document.getElementById("modalKeyNotice");
-      if (geminiKey || serverActive) {
-        badge.textContent = serverActive ? "Secured Cloud AI Active" : "Gemini 2.5 Flash Active";
-        badge.classList.add("connected");
-        notice.textContent = serverActive
-          ? "Secured Vercel server key active via /api/parse."
-          : "Custom Gemini API key active in browser storage.";
-      } else {
-        badge.textContent = "Key Not Set • Offline Tamil";
-        badge.classList.remove("connected");
-        notice.textContent = "Gemini API key not set — running on built-in Offline Tamil Slang Engine.";
-      }
     }
 
     /**
@@ -1298,17 +1261,18 @@
           document.getElementById("userHeard").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
           if (document.getElementById("heard5")) document.getElementById("heard5").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
           return false;
-        case "OPEN_SETTINGS":
-          openModal();
-          return false;
-        case "CLOSE_MODAL":
-          modal.classList.remove("show");
-          return false;
         case "RESET_DB":
           state = structuredClone(defaultState);
           state.undoStack = [];
           saveState();
-          modal.classList.remove("show");
+          return false;
+        case "SWITCH_PROVIDER_GEMINI":
+          activeProvider = "gemini";
+          localStorage.setItem("kuraldesk_provider", "gemini");
+          return false;
+        case "SWITCH_PROVIDER_GROQ":
+          activeProvider = "groq";
+          localStorage.setItem("kuraldesk_provider", "groq");
           return false;
         default:
           return false;
@@ -1592,15 +1556,23 @@
       if (/ui\s*1|first ui|classic ui/i.test(lower)) { executeUiCommand("SWITCH_UI_1"); speakTamil("முதல் டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
       if (/ui\s*2|second ui|visualizer|template 5/i.test(lower)) { executeUiCommand("SWITCH_UI_2"); speakTamil("இரண்டாவது டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
       if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) { executeUiCommand("STOP_SPEAKING"); return; }
+      if (/switch to gemini|use gemini|gemini maathu|ஜெமினி மாத்து|ஜெமினி போடு/i.test(lower)) {
+        executeUiCommand("SWITCH_PROVIDER_GEMINI");
+        speakTamil("சரி அண்ணாச்சி, ஜெமினி ஏஐக்கு மாத்திட்டேன்.");
+        return;
+      }
+      if (/switch to groq|use groq|groq maathu|குரோக் மாத்து|குரோக் போடு/i.test(lower)) {
+        executeUiCommand("SWITCH_PROVIDER_GROQ");
+        speakTamil("சரி அண்ணாச்சி, குரோக் ஏஐக்கு மாத்திட்டேன்.");
+        return;
+      }
 
-      // Primary NLP: Gemini via /api/parse (handles ADD_STOCK vs CHECK_STOCK, QUERY_HISTORY, multi-turn pendingContext)
+      // Primary NLP: router.js via /api/parse (Groq default, switchable to Gemini)
       try {
-        const headers = { "Content-Type": "application/json" };
-        if (geminiKey) headers["x-gemini-key"] = geminiKey;
-
         const now = new Date();
         const payload = {
           transcript: cleanedText,
+          preferredProvider: activeProvider,
           pendingContext,
           chatHistory: chatHistory.slice(-6),
           currentDateTime: {
@@ -1628,17 +1600,19 @@
 
         const res = await fetch("/api/parse", {
           method: "POST",
-          headers,
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
 
         if (res.ok) {
           const data = await res.json();
           if (data.ok && data.parsed) {
-            updateKeyStatusUI(!geminiKey);
             pendingContext = data.parsed.needsFollowUp ? (data.parsed.pendingContext || { intent: data.parsed.intent }) : null;
             executeMcpTools(data.parsed);
             return;
+          }
+          if (data.reason === "KEY_NOT_SET") {
+            document.getElementById("statusBadge").textContent = "Key Not Set • Offline Tamil";
           }
         }
       } catch (err) {
@@ -2013,32 +1987,6 @@
       else if (diff < -45) toggleDrawer(false);
     });
 
-    // Settings & Key Status
-    const modal = document.getElementById("apiModal");
-    const openModal = () => {
-      document.getElementById("apiKeyInput").value = geminiKey;
-      updateKeyStatusUI();
-      modal.classList.add("show");
-    };
-    document.getElementById("settingsBtn").onclick = openModal;
-    document.getElementById("keyStatusBadge").onclick = openModal;
-    modal.onclick = e => { if (e.target === modal) modal.classList.remove("show"); };
-
-    document.getElementById("saveKeyBtn").onclick = () => {
-      geminiKey = document.getElementById("apiKeyInput").value.trim();
-      localStorage.setItem("kuraldesk_gemini_key", geminiKey);
-      updateKeyStatusUI();
-      modal.classList.remove("show");
-    };
-
-    document.getElementById("resetDemoBtn").onclick = () => {
-      state = structuredClone(defaultState);
-      saveState();
-      modal.classList.remove("show");
-      speakTamil("கணக்கு எல்லாம் புதுசா மாத்திட்டேன் அண்ணாச்சி.");
-    };
-
-    updateKeyStatusUI();
     updateAlwaysLiveUI();
     renderLedger();
     renderConversations();
