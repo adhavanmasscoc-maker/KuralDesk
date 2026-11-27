@@ -135,8 +135,8 @@ export default async function handler(req, res) {
   "uiDisplayText": "Clean Tamil string with numbers/₹ for screen display"
 }`;
 
-  const models = ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
-  let lastErr = "";
+  const models = ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+  const errors = [];
 
   for (const model of models) {
     try {
@@ -144,7 +144,7 @@ export default async function handler(req, res) {
         responseMimeType: "application/json",
         temperature: 0.1
       };
-      if (model.startsWith("gemini-2.5") || model.startsWith("gemini-3")) {
+      if (model === "gemini-2.5-flash") {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
@@ -161,7 +161,7 @@ export default async function handler(req, res) {
       );
 
       if (!response.ok) {
-        lastErr = await response.text();
+        errors.push({ model, status: response.status, body: await response.text() });
         continue;
       }
 
@@ -170,9 +170,9 @@ export default async function handler(req, res) {
       const parsed = JSON.parse(rawText);
       return res.status(200).json({ ok: true, model, parsed });
     } catch (err) {
-      lastErr = err.message;
+      errors.push({ model, error: err.message });
     }
   }
 
-  return res.status(200).json({ ok: false, reason: "GEMINI_API_ERROR", detail: lastErr });
+  return res.status(200).json({ ok: false, reason: "GEMINI_API_ERROR", errors });
 }
