@@ -1621,11 +1621,12 @@
         return;
       }
 
-      // Discard stale pendingContext when user starts a brand-new full sentence (e.g. "முருகன் இப்ப வந்து அஞ்சு கிலோ வாங்கிட்டாரு...")
+      // Discard stale pendingContext after 20s TTL or when user starts a brand-new full sentence
       if (pendingContext) {
+        const isExpired = pendingContext.expiresAt && Date.now() > pendingContext.expiresAt;
         const wordCount = cleanedText.split(/\s+/).length;
         const startsNewIntent = wordCount >= 3 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower);
-        if (startsNewIntent) {
+        if (isExpired || startsNewIntent) {
           pendingContext = null;
         }
       }
@@ -1637,7 +1638,7 @@
           transcript: cleanedText,
           preferredProvider: activeProvider,
           pendingContext,
-          chatHistory: chatHistory.slice(-6),
+          chatHistory: chatHistory.slice(-2),
           currentDateTime: {
             date: now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
             time: now.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
@@ -1657,7 +1658,7 @@
               customer, balance
             })),
             todaySales: state.todaySales,
-            recentTransactions: state.transactions.slice(0, 25)
+            recentTransactions: state.transactions.slice(0, 6)
           }
         };
 
@@ -1670,7 +1671,9 @@
         if (res.ok) {
           const data = await res.json();
           if (data.ok && data.parsed) {
-            pendingContext = data.parsed.needsFollowUp ? (data.parsed.pendingContext || { intent: data.parsed.intent }) : null;
+            pendingContext = data.parsed.needsFollowUp
+              ? { ...(data.parsed.pendingContext || { intent: data.parsed.intent }), expiresAt: Date.now() + 20000 }
+              : null;
             executeMcpTools(data.parsed);
             return;
           }

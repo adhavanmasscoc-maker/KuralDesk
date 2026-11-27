@@ -8,7 +8,7 @@
 
 export const DEFAULT_PROVIDER = "groq";
 
-const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+const GROQ_MODELS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
 
 async function callGroq({ systemPrompt, userContext, apiKey }) {
@@ -17,21 +17,27 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
   const errors = [];
   for (const model of GROQ_MODELS) {
     try {
+      const payload = {
+        model,
+        temperature: 0.1,
+        max_tokens: 350,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: JSON.stringify(userContext) }
+        ]
+      };
+      if (model.startsWith("openai/gpt-oss")) {
+        payload.reasoning_effort = "low";
+      }
+
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: JSON.stringify(userContext) }
-          ]
-        })
+        body: JSON.stringify(payload)
       });
 
       if (!response.ok) {
