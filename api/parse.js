@@ -135,33 +135,44 @@ export default async function handler(req, res) {
   "uiDisplayText": "Clean Tamil string with numbers/₹ for screen display"
 }`;
 
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: systemPrompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1,
-            thinkingConfig: { thinkingBudget: 0 }
-          }
-        })
+  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  let lastErr = "";
+
+  for (const model of models) {
+    try {
+      const genConfig = {
+        responseMimeType: "application/json",
+        temperature: 0.1
+      };
+      if (model.startsWith("gemini-2.5")) {
+        genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
-    );
 
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(200).json({ ok: false, reason: "GEMINI_API_ERROR", detail: errText });
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: systemPrompt }] }],
+            generationConfig: genConfig
+          })
+        }
+      );
+
+      if (!response.ok) {
+        lastErr = await response.text();
+        continue;
+      }
+
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = JSON.parse(rawText);
+      return res.status(200).json({ ok: true, model, parsed });
+    } catch (err) {
+      lastErr = err.message;
     }
-
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    const parsed = JSON.parse(rawText);
-    return res.status(200).json({ ok: true, parsed });
-  } catch (err) {
-    return res.status(200).json({ ok: false, reason: "PARSE_ERROR", detail: err.message });
   }
+
+  return res.status(200).json({ ok: false, reason: "GEMINI_API_ERROR", detail: lastErr });
 }
