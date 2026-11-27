@@ -1,7 +1,11 @@
-FROM python:3.12-alpine
+FROM node:22-alpine
 
 WORKDIR /app
-COPY index.html .
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+COPY index.html server.js ./
+COPY api ./api
 
 EXPOSE 3000
-CMD ["python", "-m", "http.server", "3000"]
+CMD ["node", "server.js"]

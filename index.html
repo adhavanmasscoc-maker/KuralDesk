@@ -1029,6 +1029,18 @@
     let isSpeaking = false;
     let isVoiceMuted = false;
     let pendingContext = null;
+    const chatHistory = [];
+
+    /**
+     * Pushes a user or assistant turn into the 6-turn sliding conversation memory.
+     * @param {"user"|"assistant"} role - Speaker role.
+     * @param {string} text - Spoken/displayed message text.
+     */
+    function pushChatHistory(role, text) {
+      if (!text) return;
+      chatHistory.push({ role, text });
+      if (chatHistory.length > 6) chatHistory.shift();
+    }
     let alwaysLive = localStorage.getItem("kuraldesk_always_live") !== "false";
     let liveSessionActive = false;
     let autoMicTimer = null;
@@ -1095,6 +1107,7 @@
      */
     async function speakTamil(displayText, spokenOverride = null) {
       lastTamilReply = displayText;
+      pushChatHistory("assistant", displayText);
       document.getElementById("aiReply").textContent = displayText;
       const reply5 = document.getElementById("reply5");
       if (reply5) reply5.textContent = displayText;
@@ -1235,6 +1248,18 @@
           document.getElementById("userHeard").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
           if (document.getElementById("heard5")) document.getElementById("heard5").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
           return false;
+        case "OPEN_SETTINGS":
+          openModal();
+          return false;
+        case "CLOSE_MODAL":
+          modal.classList.remove("show");
+          return false;
+        case "RESET_DB":
+          state = structuredClone(defaultState);
+          state.undoStack = [];
+          saveState();
+          modal.classList.remove("show");
+          return false;
         default:
           return false;
       }
@@ -1289,6 +1314,21 @@
       if (/screen clear|clear pannu|கிளியர் பண்ணு/i.test(lower)) {
         executeUiCommand("CLEAR_SCREEN");
         speakTamil("ஸ்கிரீன் கிளியர் பண்ணிட்டேன் அண்ணாச்சி.");
+        return true;
+      }
+      if (/settings open|open settings|செட்டிங்ஸ் திற/i.test(lower)) {
+        executeUiCommand("OPEN_SETTINGS");
+        speakTamil("செட்டிங்ஸ் திறந்துட்டேன் அண்ணாச்சி.");
+        return true;
+      }
+      if (/close modal|close settings|modal close/i.test(lower)) {
+        executeUiCommand("CLOSE_MODAL");
+        speakTamil("மூடிட்டேன் அண்ணாச்சி.");
+        return true;
+      }
+      if (/reset db|kanakku reset|ரீசெட் பண்ணு/i.test(lower)) {
+        executeUiCommand("RESET_DB");
+        speakTamil("கணக்கு எல்லாம் புதுசா மாத்திட்டேன் அண்ணாச்சி.");
         return true;
       }
 
@@ -1472,6 +1512,7 @@
       const cleanedText = deduplicateTranscript(spokenText);
       if (!cleanedText) return;
 
+      pushChatHistory("user", cleanedText);
       document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${cleanedText}"`;
       const heard5 = document.getElementById("heard5");
       if (heard5) heard5.textContent = `"${cleanedText}"`;
@@ -1493,6 +1534,7 @@
         const payload = {
           transcript: cleanedText,
           pendingContext,
+          chatHistory: chatHistory.slice(-6),
           currentDateTime: {
             date: now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
             time: now.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),

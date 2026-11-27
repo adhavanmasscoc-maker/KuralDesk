@@ -45,6 +45,7 @@ export default async function handler(req, res) {
   };
 
   const pendingContext = body.pendingContext || null;
+  const chatHistory = Array.isArray(body.chatHistory) ? body.chatHistory.slice(-6) : [];
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
 
   const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), an ultra-fast, intelligent Tamil & Tanglish Kirana (grocery) shop voice co-pilot speaking to the shop owner as "அண்ணாச்சி" (Annachi).
@@ -78,6 +79,9 @@ export default async function handler(req, res) {
    - Switch UI theme ("UI 1 podu", "UI 2 maathu", "design maathu", "தீம் மாத்து") -> \`uiCommand: "SWITCH_UI_1"\` or \`"SWITCH_UI_2"\` (if unspecified, toggle away from \`uiState.activeUiTheme\`)
    - Stop / Mute voice ("pesatha", "mute pannu", "stop pesuratha", "பேசாத") -> \`uiCommand: "STOP_SPEAKING"\`
    - Clear / Reset screen ("screen clear pannu", "puthusa aarambi", "கிளியர் பண்ணு") -> \`uiCommand: "CLEAR_SCREEN"\`
+   - Open Settings modal ("settings open pannu", "api key settings", "செட்டிங்ஸ் திற") -> \`uiCommand: "OPEN_SETTINGS"\`
+   - Close modal ("modal close pannu", "close settings") -> \`uiCommand: "CLOSE_MODAL"\`
+   - Reset store DB ("reset db", "kanakku reset pannu", "எல்லாம் ரீசெட் பண்ணு") -> \`uiCommand: "RESET_DB"\`
 2. \`SALE_CASH\`: Customer bought items and paid cash. Deduct stock, add to daily sales.
 3. \`SALE_UDHAAR\`: Customer bought items on credit/kadan. Deduct stock, add to customer's Udhaar balance.
 4. \`UDHAAR_PAID\`: Customer settled/paid back credit. Reduce customer's Udhaar balance.
@@ -95,13 +99,14 @@ export default async function handler(req, res) {
 - currentDateTime: ${JSON.stringify(currentDateTime)}
 - uiState: ${JSON.stringify(uiState)}
 - shopState: ${JSON.stringify(shopState)}
+- chatHistory (last 6 turns): ${JSON.stringify(chatHistory)}
 - pendingContext: ${pendingContext ? JSON.stringify(pendingContext) : "null"}
 - transcript: "${transcript}"
 
 ### REQUIRED JSON OUTPUT SCHEMA
 {
   "intent": "UI_CONTROL | SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | GET_TIME_DATE | UNDO_LAST | SMALL_TALK | UNKNOWN",
-  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN",
+  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN | OPEN_SETTINGS | CLOSE_MODAL | RESET_DB",
   "needsFollowUp": boolean,
   "pendingContext": {
     "intent": "string or null",

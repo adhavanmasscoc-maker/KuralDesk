@@ -3,10 +3,7 @@
 .gitignore
 .vercel
 node_modules
-package.json
-package-lock.json
-api
-vercel.json
+data
 README.md
 DEMO_SCRIPT.md
 pitch-deck.md
