@@ -1,6 +1,12 @@
 .env
 .git
 .gitignore
+.vercel
+node_modules
+package.json
+package-lock.json
+api
+vercel.json
 README.md
 DEMO_SCRIPT.md
 pitch-deck.md

@@ -1,0 +1,24 @@
+{
+  "name": "speakbill",
+  "version": "1.0.0",
+  "description": "**Voice-First Kirana & Maligai POS — Built for Scaler × Wispr Flow: India Runs on Voice Hackathon**",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adhavanmasscoc-maker/KuralDesk.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/adhavanmasscoc-maker/KuralDesk/issues"
+  },
+  "homepage": "https://github.com/adhavanmasscoc-maker/KuralDesk#readme",
+  "dependencies": {
+    "msedge-tts": "^2.1.1"
+  }
+}

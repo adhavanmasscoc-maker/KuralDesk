@@ -1,7 +1,6 @@
 /**
  * Vercel Serverless Function: /api/parse
- * Securely proxies Tamil/Tanglish voice commands to Gemini 2.5 Flash
- * using process.env.GEMINI_API_KEY without exposing any secret to the browser.
+ * Fast, multi-turn Gemini 2.5 Flash parser (thinkingBudget: 0) with pendingContext memory.
  */
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -13,27 +12,37 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: false, reason: "KEY_NOT_SET" });
   }
 
-  const { spokenText, state } = req.body || {};
+  const { spokenText, state, pendingContext } = req.body || {};
   if (!spokenText) {
     return res.status(400).json({ ok: false, reason: "MISSING_TEXT" });
   }
 
-  const prompt = `You are KuralDesk AI, a street-smart, respectful Tamil Kirana shop assistant speaking ONLY in natural colloquial Tamil using pure Tamil Unicode script (தமிழ் எழுத்துக்கள்). NEVER use English letters or Tanglish in "tamil_reply".
-Current Store DB: ${JSON.stringify(state)}
-Shopkeeper said: "${spokenText}"
+  const compactInv = Object.entries(state?.inventory || {}).map(([k, v]) => ({
+    key: k, name: v.name, qty: v.qty, price: v.price
+  }));
 
-Normalize Tamil/Tanglish local units: "அரை கிலோ" / "arai kilo" = 0.5, "கால் கிலோ" / "kaal kilo" = 0.25, "முக்கால் கிலோ" / "mukaal kilo" = 0.75, "கட்டு" / "kattu" = 1.
-If the input is unclear, background noise, or does not match any store item or shop command, set "action": "UNKNOWN", "updates": [], "sale_amount": 0, "tx_summary": "", and politely ask Annachi to repeat clearly in Tamil.
+  const prompt = `You are KuralDesk AI, a fast Tamil Kirana shop assistant. Reply ONLY in pure Tamil Unicode script (தமிழ் எழுத்துக்கள்), NEVER English letters in "tamil_reply".
+Items: ${JSON.stringify(compactInv)}
+TodaySales: ${state?.todaySales || 0}, Udhaar: ${JSON.stringify(state?.udhaar || {})}
+PendingContext: ${pendingContext ? JSON.stringify(pendingContext) : "null"}
+UserSaid: "${spokenText}"
+
+Aliases: அரிசி/rice/ரைஸ்/பொன்னி->ponni_rice, பருப்பு/dal/துவரம்->toor_dal, சர்க்கரை/சுகர்/sugar/சீனி->sugar, எண்ணெய்/oil/ஆயில்->oil, கீரை/keerai->keerai.
+Units: அரை/arai=0.5, கால்/kaal=0.25, முக்கால்/mukaal=0.75, கட்டு/kattu=1.
+Rules:
+1. If PendingContext exists (e.g. asked which item arrived 10kg), merge UserSaid with PendingContext to complete the action and set needsFollowUp:false, pendingContext:null.
+2. If an action is missing item or qty (e.g. "10kg stock arrived" with no item), set action:"FOLLOW_UP", needsFollowUp:true, pendingContext:{intent,qty,unit,question}, updates:[], sale_amount:0, and ask cleanly in Tamil.
+3. If unintelligible/unrelated, set action:"UNKNOWN", needsFollowUp:true, pendingContext:null, and ask Annachi to repeat clearly in Tamil.
 Return ONLY valid JSON:
 {
-  "action": "SALE" | "RESTOCK" | "STOCK_QUERY" | "STATS_QUERY" | "UNKNOWN",
-  "updates": [
-    { "key": "ponni_rice|toor_dal|sugar|keerai|oil", "qty_delta": number, "new_price": number|null }
-  ],
+  "action": "SALE"|"RESTOCK"|"STOCK_QUERY"|"STATS_QUERY"|"FOLLOW_UP"|"UNKNOWN",
+  "updates": [{"key":"ponni_rice|toor_dal|sugar|keerai|oil","qty_delta":number,"new_price":number|null}],
   "sale_amount": number,
   "udhaar_customer": string|null,
   "tx_summary": string,
-  "tamil_reply": "Pure Tamil Unicode colloquial reply addressing Annachi"
+  "needsFollowUp": boolean,
+  "pendingContext": object|null,
+  "tamil_reply": string
 }`;
 
   try {
@@ -44,7 +53,10 @@ Return ONLY valid JSON:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
+          generationConfig: {
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget: 0 }
+          }
         })
       }
     );

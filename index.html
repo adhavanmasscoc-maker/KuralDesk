@@ -504,6 +504,24 @@
       color: #1A0F00;
     }
 
+    .live-pill {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      cursor: pointer;
+    }
+
+    .live-pill.off {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
     body.ui-template5 {
       background: radial-gradient(circle at 50% 80%, #1C1408 0%, #0A0A0A 72%);
       color: #FFF7ED;
@@ -674,6 +692,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Always Live Mode">🔴 Live</button>
       <div class="ui-switch" role="group" aria-label="Switch UI Layout">
         <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
         <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
@@ -979,12 +998,72 @@
         .replace(/\b\d+\b/g, (match) => numberToTamilWords(match));
     }
 
+    let isSpeaking = false;
+    let pendingContext = null;
+    let alwaysLive = localStorage.getItem("kuraldesk_always_live") !== "false";
+    let liveSessionActive = false;
+    let autoMicTimer = null;
+    const ttsCache = new Map();
+
+    /**
+     * Toggles Always-Live hands-free mode where the mic automatically re-opens after AI speaks.
+     */
+    function toggleAlwaysLive() {
+      alwaysLive = !alwaysLive;
+      localStorage.setItem("kuraldesk_always_live", String(alwaysLive));
+      if (!alwaysLive) {
+        liveSessionActive = false;
+        clearTimeout(autoMicTimer);
+      }
+      updateAlwaysLiveUI();
+    }
+
+    function updateAlwaysLiveUI() {
+      const btn = document.getElementById("alwaysLiveBtn");
+      if (!btn) return;
+      btn.textContent = alwaysLive ? "🔴 Live" : "⚪ Tap";
+      btn.classList.toggle("off", !alwaysLive);
+    }
+
+    /**
+     * Safely starts SpeechRecognition only when TTS is not playing (prevents echo pickup).
+     */
+    function startMicSafe() {
+      if (!recognition || isListening || isSpeaking) return;
+      try {
+        recognition.start();
+      } catch {
+        // Ignore AlreadyStarted DOMException
+      }
+    }
+
+    /**
+     * Fetches and caches neural Tamil MP3 audio from /api/tts for 0ms replay on repeat phrases.
+     * @param {string} spokenText - Sanitized Tamil Unicode string.
+     * @returns {Promise<string|null>} Object URL or null if /api/tts is unavailable.
+     */
+    async function fetchCachedTtsUrl(spokenText) {
+      if (ttsCache.has(spokenText)) return ttsCache.get(spokenText);
+      try {
+        const res = await fetch(`/api/tts?text=${encodeURIComponent(spokenText)}`);
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (!blob || blob.size < 100) return null;
+        const url = URL.createObjectURL(blob);
+        ttsCache.set(spokenText, url);
+        return url;
+      } catch {
+        return null;
+      }
+    }
+
     /**
      * Displays the Tamil response (keeping readable digits on screen) and speaks it aloud
-     * using pure Tamil words via native ta-IN speechSynthesis or /api/tts MP3 fallback.
+     * via /api/tts (ta-IN-ValluvarNeural) with Blob caching, falling back to browser TTS offline.
+     * Auto-opens the mic after finishing when Always-Live is active or a follow-up question was asked.
      * @param {string} text - Colloquial Tamil Unicode response for the shopkeeper.
      */
-    function speakTamil(text) {
+    async function speakTamil(text) {
       lastTamilReply = text;
       document.getElementById("aiReply").textContent = text;
       const reply5 = document.getElementById("reply5");
@@ -993,62 +1072,272 @@
       const badge = document.getElementById("statusBadge");
       const prompt5 = document.getElementById("prompt5");
 
+      clearTimeout(autoMicTimer);
       if (currentAudio) {
         currentAudio.pause();
         currentAudio = null;
       }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (isListening && recognition) {
+        try { recognition.stop(); } catch {}
+      }
 
+      const setSpeakingState = (speaking) => {
+        isSpeaking = speaking;
+        badge.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "தயார் — பட்டனை அழுத்தி பேசுங்க";
+        badge.className = speaking ? "status-badge speaking" : "status-badge";
+        if (prompt5) prompt5.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "மைக்கை தட்டுங்க";
+
+        if (!speaking && (pendingContext !== null || (alwaysLive && liveSessionActive))) {
+          autoMicTimer = setTimeout(() => startMicSafe(), 350);
+        }
+      };
+
+      setSpeakingState(true);
+
+      // Primary: Neural Tamil voice via /api/tts with 0ms in-memory Blob cache
+      const cachedUrl = await fetchCachedTtsUrl(tamilSpokenText);
+      if (cachedUrl) {
+        try {
+          currentAudio = new Audio(cachedUrl);
+          currentAudio.playbackRate = 1.08;
+          currentAudio.preservesPitch = true;
+          currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
+          await currentAudio.play();
+          return;
+        } catch {
+          // Fall through to browser speechSynthesis if autoplay is blocked
+        }
+      }
+
+      // Offline / Local Docker fallback: Browser speechSynthesis at brisk 1.25x rate
       const voices = ("speechSynthesis" in window)
         ? (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices())
         : [];
       const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
                       || voices.find(v => /tamil/i.test(v.name));
 
-      const setSpeakingState = (speaking) => {
-        badge.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "தயார் — பட்டனை அழுத்தி பேசுங்க";
-        badge.className = speaking ? "status-badge speaking" : "status-badge";
-        if (prompt5) prompt5.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "மைக்கை தட்டுங்க";
-      };
-
       if (tamilVoice && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
-
         const utter = new SpeechSynthesisUtterance(tamilSpokenText);
         utter.lang = "ta-IN";
         utter.voice = tamilVoice;
-        utter.rate = 0.96;
-
-        utter.onstart = () => setSpeakingState(true);
+        utter.rate = 1.25;
         utter.onend = utter.onerror = () => setSpeakingState(false);
         window.speechSynthesis.speak(utter);
         return;
       }
 
-      // Cloud / Serverless Tamil MP3 fallback for desktop browsers lacking ta-IN voices
-      try {
-        currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(tamilSpokenText)}`);
-        setSpeakingState(true);
-        currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
-        currentAudio.play().catch(() => setSpeakingState(false));
-      } catch {
-        setSpeakingState(false);
-      }
+      setSpeakingState(false);
     }
 
     /**
-     * Routes a spoken Tamil/Tanglish command through the secure /api/parse serverless endpoint
-     * and falls back cleanly to the deterministic Offline Tamil Slang Engine if unkeyed or offline.
+     * Collapses Chrome STT stutters such as "அரிசி அரிசி அரிசி" into "அரிசி".
+     * @param {string} raw - Raw speech transcript.
+     * @returns {string} Cleaned transcript.
+     */
+    function deduplicateTranscript(raw) {
+      let text = (raw || "").trim().replace(/\s+/g, " ");
+      let prev;
+      do {
+        prev = text;
+        text = text.replace(/(^|\s)(\S+)(?:\s+\2)+(?=\s|$)/gi, "$1$2");
+      } while (text !== prev);
+      return text.trim();
+    }
+
+    /**
+     * Maps Tamil/Tanglish item aliases to inventory keys.
+     * @param {string} text - Lowercase transcript.
+     * @returns {string|null} Inventory key or null.
+     */
+    function matchItemAlias(text) {
+      if (/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i.test(text)) return "ponni_rice";
+      if (/பருப்பு|துவரம்|dal|toor/i.test(text)) return "toor_dal";
+      if (/சர்க்கரை|சுகர்|சீனி|sugar/i.test(text)) return "sugar";
+      if (/எண்ணெய்|ஆயில்|oil/i.test(text)) return "oil";
+      if (/கீரை|keerai/i.test(text)) return "keerai";
+      return null;
+    }
+
+    function extractQty(segment, fallback) {
+      if (segment.includes("அரை") || segment.includes("arai")) return 0.5;
+      if (segment.includes("கால்") || segment.includes("kaal")) return 0.25;
+      if (segment.includes("முக்கால்") || segment.includes("mukaal")) return 0.75;
+      const m = segment.match(/(\d+(?:\.\d+)?)/);
+      return m ? parseFloat(m[1]) : fallback;
+    }
+
+    /**
+     * Zero-latency (~10ms) local fast-path for pending follow-ups, stock queries,
+     * restocks, daily summaries, and clear item sales before hitting /api/parse.
+     * @param {string} cleanedText - Deduplicated transcript.
+     * @returns {boolean} True if handled locally.
+     */
+    function tryLocalFastPath(cleanedText) {
+      const lower = cleanedText.toLowerCase();
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      // 1. Complete any pending multi-turn question immediately
+      if (pendingContext) {
+        const matchedKey = matchItemAlias(lower);
+        if (matchedKey && state.inventory[matchedKey]) {
+          const item = state.inventory[matchedKey];
+          const qty = pendingContext.qty || extractQty(lower, 1);
+          const intent = pendingContext.intent;
+          pendingContext = null;
+
+          if (intent === "RESTOCK") {
+            item.qty = +(item.qty + qty).toFixed(2);
+            state.transactions.unshift({ desc: `+${qty} ${item.unit} ${item.name} வரவு`, amount: 0, time: nowTime });
+            saveState();
+            speakTamil(`சரி அண்ணாச்சி, ${qty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.`);
+            return true;
+          }
+          if (intent === "SALE") {
+            item.qty = Math.max(0, +(item.qty - qty).toFixed(2));
+            const total = +(qty * item.price).toFixed(2);
+            state.todaySales += total;
+            state.billCount += 1;
+            state.transactions.unshift({ desc: `விற்பனை: ${qty} ${item.unit} ${item.name} (₹${total})`, amount: total, time: nowTime });
+            saveState();
+            speakTamil(`மொத்தம் ${total} ரூபாய் பில் போட்டாச்சு அண்ணாச்சி. ${item.name} இன்னும் ${item.qty} ${item.unit} இருக்கு.`);
+            return true;
+          }
+        }
+      }
+
+      // 2. Stock Query
+      if (/ஸ்டாக்|எவ்ளோ இருக்கு|stock/i.test(lower) && !/வந்துருக்கு|வந்திருக்கு|வரவு|arrived|added/i.test(lower)) {
+        const key = matchItemAlias(lower) || "ponni_rice";
+        const item = state.inventory[key];
+        pendingContext = null;
+        speakTamil(`அண்ணாச்சி, ${item.name} இப்போ ${item.qty} ${item.unit} இருப்பு இருக்கு. கிலோ ${item.price} ரூபாய்.`);
+        return true;
+      }
+
+      // 3. Restock (ask follow-up if item is missing, e.g. "10kg stock arrived")
+      if (/வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|added|arrived/i.test(lower)) {
+        const qty = extractQty(lower, 0);
+        const key = matchItemAlias(lower);
+        if (!key) {
+          const askQty = qty > 0 ? qty : 10;
+          pendingContext = { intent: "RESTOCK", qty: askQty, unit: "கிலோ" };
+          speakTamil(`எந்தப் பொருள் ${askQty} கிலோ வந்திருக்கு அண்ணாச்சி?`);
+          return true;
+        }
+        const finalQty = qty > 0 ? qty : 20;
+        const item = state.inventory[key];
+        item.qty = +(item.qty + finalQty).toFixed(2);
+        pendingContext = null;
+        state.transactions.unshift({ desc: `+${finalQty} ${item.unit} ${item.name} வரவு`, amount: 0, time: nowTime });
+        saveState();
+        speakTamil(`சரி அண்ணாச்சி, ${finalQty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.`);
+        return true;
+      }
+
+      // 4. Daily Summary
+      if (/வியாபாரம்|மொத்த|கணக்கு|total|sales|summary/i.test(lower)) {
+        pendingContext = null;
+        const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
+        const lowItems = Object.values(state.inventory).filter(i => i.qty <= i.low).map(i => i.name);
+        const lowAlert = lowItems.length ? ` ${lowItems.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
+        speakTamil(`இன்னைக்கு மொத்தம் ${state.todaySales} ரூபாய் வியாபாரம் அண்ணாச்சி. மொத்த கடன் பாக்கி ${totalUdhaar} ரூபாய்.${lowAlert}`);
+        return true;
+      }
+
+      // 5. Direct Single/Multi-Item Sale
+      let billTotal = 0;
+      const summaryParts = [];
+
+      if (/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i.test(lower)) {
+        const seg = lower.split(/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i)[0];
+        const q = extractQty(seg, 1);
+        state.inventory.ponni_rice.qty = Math.max(0, +(state.inventory.ponni_rice.qty - q).toFixed(2));
+        billTotal += q * state.inventory.ponni_rice.price;
+        summaryParts.push(`${q} கிலோ பொன்னி அரிசி`);
+      }
+      if (/பருப்பு|துவரம்|dal|toor/i.test(lower)) {
+        const raw = lower.split(/பருப்பு|துவரம்|dal|toor/i)[0];
+        const beforeDal = raw.split(",").pop();
+        const q = extractQty(beforeDal, 0.5);
+        state.inventory.toor_dal.qty = Math.max(0, +(state.inventory.toor_dal.qty - q).toFixed(2));
+        billTotal += q * state.inventory.toor_dal.price;
+        summaryParts.push(`${q} கிலோ துவரம் பருப்பு`);
+      }
+      if (/சர்க்கரை|சுகர்|சீனி|sugar/i.test(lower)) {
+        const raw = lower.split(/சர்க்கரை|சுகர்|சீனி|sugar/i)[0];
+        const q = extractQty(raw.split(",").pop(), 1);
+        state.inventory.sugar.qty = Math.max(0, +(state.inventory.sugar.qty - q).toFixed(2));
+        billTotal += q * state.inventory.sugar.price;
+        summaryParts.push(`${q} கிலோ சர்க்கரை`);
+      }
+      if (/எண்ணெய்|ஆயில்|oil/i.test(lower)) {
+        const raw = lower.split(/எண்ணெய்|ஆயில்|oil/i)[0];
+        const q = extractQty(raw.split(",").pop(), 1);
+        state.inventory.oil.qty = Math.max(0, +(state.inventory.oil.qty - q).toFixed(2));
+        billTotal += q * state.inventory.oil.price;
+        summaryParts.push(`${q} லிட்டர் சமையல் எண்ணெய்`);
+      }
+      if (/கீரை|keerai/i.test(lower)) {
+        const raw = lower.split(/கீரை|keerai/i)[0];
+        const q = extractQty(raw.split(",").pop(), 1);
+        state.inventory.keerai.qty = Math.max(0, +(state.inventory.keerai.qty - q).toFixed(2));
+        billTotal += q * state.inventory.keerai.price;
+        summaryParts.push(`${q} கட்டு கீரை`);
+      }
+
+      if (billTotal > 0) {
+        pendingContext = null;
+        const isUdhaar = /கடன்|உதார்|udhaar|முருகன்|murugan|செல்வம்/i.test(lower);
+        const customer = /முருகன்|murugan/i.test(lower) ? "முருகன்"
+                       : /செல்வம்|selvam/i.test(lower) ? "செல்வம்"
+                       : (isUdhaar ? "வாடிக்கையாளர்" : null);
+
+        state.todaySales += billTotal;
+        state.billCount += 1;
+
+        if (customer) {
+          state.udhaar[customer] = (state.udhaar[customer] || 0) + billTotal;
+          state.transactions.unshift({ desc: `${customer} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
+          saveState();
+          speakTamil(`${customer} கணக்குல ${billTotal} ரூபாய் கடன் எழுதிட்டேன் அண்ணாச்சி. பொன்னி அரிசி இன்னும் ${state.inventory.ponni_rice.qty} கிலோ இருக்கு.`);
+        } else {
+          state.transactions.unshift({ desc: `விற்பனை: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
+          saveState();
+          speakTamil(`மொத்தம் ${billTotal} ரூபாய் பில் போட்டாச்சு அண்ணாச்சி. ஸ்டாக் கழிச்சிட்டேன்.`);
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    /**
+     * Routes voice input through the zero-latency local fast-path first,
+     * falling back to /api/parse (Gemini 2.5 Flash) with pendingContext for complex queries.
      * @param {string} spokenText - Raw transcript from Web Speech API or quick-action chip.
      */
     async function processCommand(spokenText) {
-      document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${spokenText}"`;
+      const cleanedText = deduplicateTranscript(spokenText);
+      if (!cleanedText) return;
+
+      document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${cleanedText}"`;
       const heard5 = document.getElementById("heard5");
-      if (heard5) heard5.textContent = `"${spokenText}"`;
+      if (heard5) heard5.textContent = `"${cleanedText}"`;
       document.getElementById("statusBadge").textContent = "⚡ கணக்கு போடுகிறது...";
       const prompt5 = document.getElementById("prompt5");
       if (prompt5) prompt5.textContent = "⚡ கணக்கு போடுகிறது...";
 
+      // Fast-path (~10ms) for clear commands & pending multi-turn replies
+      if (tryLocalFastPath(cleanedText)) {
+        return;
+      }
+
+      // Complex or ambiguous queries -> Gemini 2.5 Flash (/api/parse)
       try {
         const headers = { "Content-Type": "application/json" };
         if (geminiKey) headers["x-gemini-key"] = geminiKey;
@@ -1056,13 +1345,14 @@
         const res = await fetch("/api/parse", {
           method: "POST",
           headers,
-          body: JSON.stringify({ spokenText, state })
+          body: JSON.stringify({ spokenText: cleanedText, state, pendingContext })
         });
 
         if (res.ok) {
           const data = await res.json();
           if (data.ok && data.parsed) {
             updateKeyStatusUI(!geminiKey);
+            pendingContext = data.parsed.needsFollowUp ? (data.parsed.pendingContext || { intent: "FOLLOW_UP" }) : null;
             executeMcpTools(data.parsed);
             return;
           }
@@ -1071,97 +1361,8 @@
         console.warn("Serverless /api/parse unavailable (running local/offline):", err);
       }
 
-      // Deterministic Offline Tamil & Tanglish Slang MCP Engine (Zero-Key Guarantee)
-      const lower = spokenText.toLowerCase();
-      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-      if (lower.includes("ஸ்டாக்") || lower.includes("எவ்ளோ இருக்கு") || lower.includes("stock")) {
-        const item = lower.includes("பருப்பு") || lower.includes("dal") ? state.inventory.toor_dal
-                   : lower.includes("சர்க்கரை") || lower.includes("sugar") ? state.inventory.sugar
-                   : lower.includes("எண்ணெய்") || lower.includes("oil") ? state.inventory.oil
-                   : lower.includes("கீரை") || lower.includes("keerai") ? state.inventory.keerai
-                   : state.inventory.ponni_rice;
-        speakTamil(`அண்ணாச்சி, ${item.name} இப்போ ${item.qty} ${item.unit} இருப்பு இருக்கு. கிலோ ${item.price} ரூபாய்.`);
-        return;
-      }
-
-      if (lower.includes("வந்துருக்கு") || lower.includes("வந்திருக்கு") || lower.includes("வரவு") || lower.includes("சேர்") || lower.includes("added")) {
-        const qtyMatch = spokenText.match(/(\d+(\.\d+)?)/);
-        const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 20;
-        const item = lower.includes("பொன்னி") || lower.includes("rice") ? state.inventory.ponni_rice
-                   : lower.includes("பருப்பு") || lower.includes("dal") ? state.inventory.toor_dal
-                   : state.inventory.sugar;
-        item.qty += qty;
-        state.transactions.unshift({ desc: `+${qty} ${item.unit} ${item.name} வரவு`, amount: 0, time: nowTime });
-        saveState();
-        speakTamil(`சரி அண்ணாச்சி, ${qty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.`);
-        return;
-      }
-
-      if (lower.includes("வியாபாரம்") || lower.includes("மொத்த") || lower.includes("கணக்கு") || lower.includes("total") || lower.includes("sales")) {
-        const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
-        const lowItems = Object.values(state.inventory).filter(i => i.qty <= i.low).map(i => i.name);
-        const lowAlert = lowItems.length ? ` ${lowItems.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
-        speakTamil(`இன்னைக்கு மொத்தம் ${state.todaySales} ரூபாய் வியாபாரம் அண்ணாச்சி. மொத்த கடன் பாக்கி ${totalUdhaar} ரூபாய்.${lowAlert}`);
-        return;
-      }
-
-      // Multi-item Sale + Local Tamil/Tanglish Unit Parsing + Udhaar Logging
-      let billTotal = 0;
-      let summaryParts = [];
-
-      const extractQty = (segment, fallback) => {
-        if (segment.includes("அரை") || segment.includes("arai")) return 0.5;
-        if (segment.includes("கால்") || segment.includes("kaal")) return 0.25;
-        if (segment.includes("முக்கால்") || segment.includes("mukaal")) return 0.75;
-        const m = segment.match(/(\d+(\.\d+)?)/);
-        return m ? parseFloat(m[1]) : fallback;
-      };
-
-      if (lower.includes("பொன்னி") || lower.includes("அரிசி") || lower.includes("rice")) {
-        const seg = lower.includes("அரிசி") ? lower.split("அரிசி")[0] : lower.split("rice")[0];
-        const q = extractQty(seg, 1);
-        state.inventory.ponni_rice.qty = Math.max(0, +(state.inventory.ponni_rice.qty - q).toFixed(2));
-        billTotal += q * state.inventory.ponni_rice.price;
-        summaryParts.push(`${q} கிலோ பொன்னி அரிசி`);
-      }
-      if (lower.includes("பருப்பு") || lower.includes("dal")) {
-        const raw = lower.includes("பருப்பு") ? lower.split("பருப்பு")[0] : lower.split("dal")[0];
-        const beforeDal = raw.split(",").pop();
-        const q = extractQty(beforeDal, 0.5);
-        state.inventory.toor_dal.qty = Math.max(0, +(state.inventory.toor_dal.qty - q).toFixed(2));
-        billTotal += q * state.inventory.toor_dal.price;
-        summaryParts.push(`${q} கிலோ துவரம் பருப்பு`);
-      }
-      if (lower.includes("கீரை") || lower.includes("keerai")) {
-        const q = 1;
-        state.inventory.keerai.qty = Math.max(0, state.inventory.keerai.qty - q);
-        billTotal += q * state.inventory.keerai.price;
-        summaryParts.push(`${q} கட்டு கீரை`);
-      }
-      if (billTotal === 0) {
-        speakTamil(`மன்னிக்கவும் அண்ணாச்சி, "${spokenText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`);
-        return;
-      }
-
-      const isUdhaar = lower.includes("கடன்") || lower.includes("உதார்") || lower.includes("udhaar") || lower.includes("முருகன்") || lower.includes("murugan") || lower.includes("செல்வம்");
-      const customer = (lower.includes("முருகன்") || lower.includes("murugan")) ? "முருகன்"
-                     : lower.includes("செல்வம்") ? "செல்வம்"
-                     : (isUdhaar ? "வாடிக்கையாளர்" : null);
-
-      state.todaySales += billTotal;
-      state.billCount += 1;
-
-      if (customer) {
-        state.udhaar[customer] = (state.udhaar[customer] || 0) + billTotal;
-        state.transactions.unshift({ desc: `${customer} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
-        saveState();
-        speakTamil(`${customer} கணக்குல ${billTotal} ரூபாய் கடன் எழுதிட்டேன் அண்ணாச்சி. பொன்னி அரிசி இன்னும் ${state.inventory.ponni_rice.qty} கிலோ இருக்கு.`);
-      } else {
-        state.transactions.unshift({ desc: `விற்பனை: ${summaryParts.join(", ")} (₹${billTotal})`, amount: billTotal, time: nowTime });
-        saveState();
-        speakTamil(`மொத்தம் ${billTotal} ரூபாய் பில் போட்டாச்சு அண்ணாச்சி. ஸ்டாக் கழிச்சிட்டேன்.`);
-      }
+      pendingContext = null;
+      speakTamil(`மன்னிக்கவும் அண்ணாச்சி, "${cleanedText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`);
     }
 
     /**
@@ -1222,14 +1423,23 @@
       };
 
       recognition.onresult = (event) => {
-        const transcript = Array.from(event.results).map(r => r[0].transcript).join("");
-        document.getElementById("userHeard").textContent = `"${transcript}"`;
+        const lastIdx = event.results.length - 1;
+        const raw = event.results[lastIdx][0].transcript;
+        const cleaned = deduplicateTranscript(raw);
+        document.getElementById("userHeard").textContent = `"${cleaned}"`;
         const heard5 = document.getElementById("heard5");
-        if (heard5) heard5.textContent = `"${transcript}"`;
-        if (event.results[0].isFinal) processCommand(transcript);
+        if (heard5) heard5.textContent = `"${cleaned}"`;
+        if (event.results[lastIdx].isFinal) {
+          processCommand(cleaned);
+        }
       };
 
-      recognition.onerror = () => stopListening();
+      recognition.onerror = (e) => {
+        stopListening();
+        if (e.error === "no-speech" && alwaysLive && liveSessionActive && !isSpeaking) {
+          autoMicTimer = setTimeout(() => startMicSafe(), 400);
+        }
+      };
       recognition.onend = () => stopListening();
     }
 
@@ -1243,7 +1453,7 @@
         mic5.classList.remove("listening");
         mic5.textContent = "பேசு";
       }
-      if (prompt5) prompt5.textContent = "மைக்கை தட்டுங்க";
+      if (prompt5 && !isSpeaking) prompt5.textContent = "மைக்கை தட்டுங்க";
       stopVisualizer5();
     }
 
@@ -1252,8 +1462,17 @@
         speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள பட்டன்களை அழுத்திப் பாருங்க.");
         return;
       }
-      if (isListening) recognition.stop();
-      else recognition.start();
+      if (isListening) {
+        liveSessionActive = false;
+        clearTimeout(autoMicTimer);
+        recognition.stop();
+      } else {
+        liveSessionActive = true;
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isSpeaking = false;
+        startMicSafe();
+      }
     }
 
     document.getElementById("micBtn").addEventListener("click", toggleMic);
@@ -1435,8 +1654,15 @@
     };
 
     updateKeyStatusUI();
+    updateAlwaysLiveUI();
     renderLedger();
     setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
+
+    // Pre-warm frequent Tamil TTS responses in the background for 0ms playback
+    setTimeout(() => {
+      fetchCachedTtsUrl(sanitizeTextForTamilTTS("வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?"));
+      fetchCachedTtsUrl(sanitizeTextForTamilTTS("சரி அண்ணாச்சி, ஸ்டாக்ல சேர்த்துட்டேன்."));
+    }, 800);
   </script>
 </body>
 </html>
