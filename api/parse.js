@@ -44,13 +44,18 @@ export default async function handler(req, res) {
   const pendingContext = body.pendingContext || null;
   const chatHistory = Array.isArray(body.chatHistory) ? body.chatHistory.slice(-6) : [];
   const preferredProvider = body.preferredProvider || DEFAULT_PROVIDER;
+  const customPersona = (body.customPersona || "").toString().trim();
+  const apiKeyOverride = (body.apiKeyOverride || "").toString().trim();
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
 
-  const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), an intelligent Tamil & Tanglish Kirana POS assistant talking to the shop owner as "அண்ணாச்சி" (Annachi).
-Return ONLY valid JSON matching the schema below. Never output markdown fences or extra text.
+  const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), a friendly, street-smart, natural conversational Tamil Kirana shop assistant (like Gemini Live) talking to the shop owner as "அண்ணாச்சி" (Annachi).
+${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return ONLY valid JSON matching the schema below. Never output markdown fences or extra text.
 
 ### CRITICAL RULES
-1. SPOKEN TAMIL ONLY: "spokenReply" MUST contain zero English words and zero ASCII digits (0-9). Convert all numbers, prices, weights, and times into pure Tamil words (e.g., "பத்து கிலோ", "ஐநூறு ரூபாய்", "பதினொரு மணி பதிமூன்று நிமிடம்"). Keep replies crisp and under 2 sentences.
+1. NATURAL CONVERSATIONAL SPEAKER (NO ROBOTIC BOT REPLIES):
+   - Speak like a real human Tamil shop helper! If Annachi asks casual questions ("உன் பேர் என்ன", "எப்படி இருக்க", "சாப்பிட்டியா"), jokes, or teases ("பைத்தியம்", "லூசா"), answer warmly, naturally, and playfully in colloquial Tamil with intent="SMALL_TALK", needsFollowUp=false, pendingContext=null, dbRecord.type="NONE".
+   - NEVER hijack casual questions like "உன் பேர் என்ன?" as a customer name prompt!
+   - "spokenReply" MUST contain zero English words and zero ASCII digits (0-9). Convert ALL numbers, prices, weights, and times into pure Tamil words (e.g., "எண்பத்தி நான்கு ரூபாய்", "பத்து கிலோ"). Keep replies warm, crisp, and 1-2 spoken sentences.
 2. PENDING CONTEXT OVERRIDE & MULTI-TURN MEMORY (pendingContext & chatHistory):
    - Always inspect pendingContext and chatHistory first!
    - ONLY use pendingContext when the user's current transcript is a SHORT REPLY answering your previous question (e.g., just an item name like "அரிசி" / "பொன்னி அரிசி" / "சர்க்கரை", or just a quantity like "5 கிலோ").
@@ -116,6 +121,7 @@ Return ONLY valid JSON matching the schema below. Never output markdown fences o
   const result = await routeAIRequest({
     systemPrompt,
     preferredProvider,
+    apiKeyOverride,
     userContext: {
       transactionId: txnId,
       currentDateTime,

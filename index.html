@@ -679,10 +679,125 @@
       place-items: center;
       cursor: pointer;
     }
+
+    /* ==========================================================================
+       /admin Voice & AI Control Studio
+       ========================================================================== */
+    #annachiView {
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    body.admin-mode {
+      overflow-y: auto;
+      height: auto;
+    }
+
+    body.admin-mode #annachiView {
+      display: none;
+    }
+
+    #adminView {
+      display: none;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+    }
+
+    body.admin-mode #adminView {
+      display: block;
+    }
+
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .admin-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .admin-card h2 {
+      font-size: 1.02rem;
+      color: var(--gold);
+    }
+
+    .admin-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .admin-field label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #e7dcd3;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .admin-field select,
+    .admin-field input[type="text"],
+    .admin-field input[type="password"],
+    .admin-field textarea {
+      background: #0c0908;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .admin-btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .admin-btn-primary {
+      background: linear-gradient(135deg, var(--gold), var(--saffron));
+      color: #0c0908;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .admin-btn-secondary {
+      background: var(--surface-2);
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
 
+  <div id="annachiView">
   <header>
     <div class="brand">
       <div class="brand-mark">கு</div>
@@ -813,6 +928,86 @@
       </div>
     </div>
   </section>
+  </div>
+
+  <!-- ==================== /ADMIN VOICE & AI CONTROL STUDIO ==================== -->
+  <div id="adminView">
+    <div class="admin-header">
+      <div>
+        <h1 style="font-size:1.3rem;">🎛️ KuralDesk Voice &amp; AI Studio (<code>/admin</code>)</h1>
+        <p style="font-size:0.82rem; color:var(--muted);">Control speaker voices, test live demos, tune speed/pitch &amp; AI persona</p>
+      </div>
+      <a href="/" class="admin-btn-secondary">← Back to Annachi UI</a>
+    </div>
+
+    <div class="admin-card">
+      <h2>1. Speaker Voice &amp; Speed Control</h2>
+      <div class="admin-field">
+        <label>Speech Engine Architecture</label>
+        <select id="cfgEngine">
+          <option value="neural">Neural Tamil TTS (Edge Neural — Calm &amp; Natural)</option>
+          <option value="browser">Local Browser SpeechSynthesis (Offline Installed Voices)</option>
+        </select>
+      </div>
+
+      <div class="admin-field">
+        <label>Speaker Voice Profile</label>
+        <select id="cfgVoice">
+          <optgroup label="Neural Tamil &amp; Indian Voices">
+            <option value="ta-IN-PallaviNeural">Pallavi — Natural Tamil Female (Warm &amp; Clear)</option>
+            <option value="ta-IN-ValluvarNeural">Valluvar — Natural Tamil Male (Deep &amp; Calm)</option>
+            <option value="en-IN-NeerjaNeural">Neerja — Indian English / Tanglish Female</option>
+            <option value="en-IN-PrabhatNeural">Prabhat — Indian English / Tanglish Male</option>
+          </optgroup>
+          <optgroup label="Installed Browser Voices" id="browserVoicesGroup"></optgroup>
+        </select>
+      </div>
+
+      <div class="admin-field">
+        <label><span>Voice Speed (Rate)</span><span id="rateVal">0.90x</span></label>
+        <input type="range" id="cfgRate" min="0.65" max="1.35" step="0.05" value="0.90" />
+      </div>
+
+      <div class="admin-field">
+        <label><span>Voice Pitch</span><span id="pitchVal">0 Hz</span></label>
+        <input type="range" id="cfgPitch" min="-15" max="15" step="1" value="0" />
+      </div>
+
+      <div class="admin-field">
+        <label>Live Voice Demo Text</label>
+        <input type="text" id="demoSampleText" value="வணக்கம் அண்ணாச்சி! பொன்னி அரிசி ஐம்பது கிலோ ஸ்டாக் இருக்கு, கிலோ ஐம்பது ரூபாய்." />
+      </div>
+
+      <div class="admin-btn-row">
+        <button class="admin-btn-secondary" id="testVoiceBtn">🔊 Test Voice Demo</button>
+        <button class="admin-btn-secondary" id="stopTestBtn">⏹ Stop Audio</button>
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <h2>2. Conversational LLM Brain &amp; Persona</h2>
+      <div class="admin-field">
+        <label>Primary LLM Provider</label>
+        <select id="cfgProvider">
+          <option value="groq">Groq Cloud (llama / gpt-oss-120b Low Reasoning)</option>
+          <option value="gemini">Google Gemini Flash (Native Tamil Fluency)</option>
+        </select>
+      </div>
+      <div class="admin-field">
+        <label>API Key Override (Optional — stays in browser storage)</label>
+        <input type="password" id="cfgApiKey" placeholder="gsk_... or AIzaSy... (leave empty for server key)" />
+      </div>
+      <div class="admin-field">
+        <label>Custom Assistant Persona / Tone</label>
+        <textarea id="cfgPersona" rows="2" placeholder="e.g., Speak like a warm Madurai shop helper, always confirm remaining stock clearly."></textarea>
+      </div>
+      <div class="admin-btn-row">
+        <button class="admin-btn-primary" id="saveAdminBtn">💾 Save Settings</button>
+        <button class="admin-btn-secondary" id="resetStoreBtn" style="color:#fca5a5;">🗑 Reset Store DB</button>
+      </div>
+      <p id="adminSaveMsg" style="font-size:0.85rem; color:var(--emerald); display:none;">Settings saved! Open / to test live.</p>
+    </div>
+  </div>
 
   <script>
     /**
@@ -840,9 +1035,32 @@
 
     let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
-    let activeProvider = localStorage.getItem("kuraldesk_provider") || "groq";
+    const defaultVoiceConfig = {
+      engine: "neural",
+      voice: "ta-IN-PallaviNeural",
+      rate: 0.90,
+      pitch: 0,
+      provider: localStorage.getItem("kuraldesk_provider") || "groq",
+      apiKey: "",
+      persona: ""
+    };
+    let voiceConfig = { ...defaultVoiceConfig, ...JSON.parse(localStorage.getItem("kuraldesk_voice_cfg_v1") || "{}") };
+    let activeProvider = voiceConfig.provider || "groq";
     let lastTamilReply = "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?";
     let cachedVoices = [];
+    let unlockCtx = null;
+
+    const isAdminRoute = window.location.pathname.replace(/\/+$/, "") === "/admin";
+    if (isAdminRoute) {
+      document.body.classList.add("admin-mode");
+    }
+
+    function unlockAudioContext() {
+      try {
+        if (!unlockCtx) unlockCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (unlockCtx.state === "suspended") unlockCtx.resume();
+      } catch {}
+    }
 
     function pushUndoSnapshot() {
       const snap = {
@@ -1135,15 +1353,25 @@
      * @param {string} spokenText - Sanitized Tamil Unicode string.
      * @returns {Promise<string|null>} Object URL or null if /api/tts is unavailable.
      */
-    async function fetchCachedTtsUrl(spokenText) {
-      if (ttsCache.has(spokenText)) return ttsCache.get(spokenText);
+    async function fetchCachedTtsUrl(spokenText, cfg = voiceConfig) {
+      const cacheKey = `${cfg.voice}|${cfg.rate}|${cfg.pitch}|${spokenText}`;
+      if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       try {
-        const res = await fetch(`/api/tts?text=${encodeURIComponent(spokenText)}`);
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: spokenText,
+            voice: cfg.voice,
+            rate: Number(cfg.rate) || 0.9,
+            pitch: Number(cfg.pitch) || 0
+          })
+        });
         if (!res.ok) return null;
         const blob = await res.blob();
         if (!blob || blob.size < 100) return null;
         const url = URL.createObjectURL(blob);
-        ttsCache.set(spokenText, url);
+        ttsCache.set(cacheKey, url);
         return url;
       } catch {
         return null;
@@ -1152,18 +1380,20 @@
 
     /**
      * Displays the Tamil response (keeping readable digits on screen) and speaks it aloud
-     * via /api/tts (ta-IN-ValluvarNeural) with Blob caching, falling back to browser TTS offline.
-     * Auto-opens the mic after finishing when Always-Live is active or a follow-up question was asked.
-     * @param {string} displayText - Screen display text (can include digits/₹).
-     * @param {string|null} spokenOverride - Optional pure Tamil words reply from Gemini.
+     * via /api/tts using /admin voice & speed settings, falling back to browser TTS with a 60ms delay
+     * so Chrome never silently drops speech.
      */
-    async function speakTamil(displayText, spokenOverride = null, meta = {}) {
+    async function speakTamil(displayText, spokenOverride = null, meta = {}, overrideCfg = null) {
       lastTamilReply = displayText;
+      const cfg = overrideCfg || voiceConfig;
       const tamilSpokenText = sanitizeTextForTamilTTS(spokenOverride || displayText);
-      pushChatHistory("assistant", displayText, { spokenText: tamilSpokenText, ...meta });
-      document.getElementById("aiReply").textContent = displayText;
+      if (!overrideCfg) {
+        pushChatHistory("assistant", displayText, { spokenText: tamilSpokenText, ...meta });
+      }
+      const replyEl = document.getElementById("aiReply");
+      if (replyEl && !overrideCfg) replyEl.textContent = displayText;
       const reply5 = document.getElementById("reply5");
-      if (reply5) reply5.textContent = displayText;
+      if (reply5 && !overrideCfg) reply5.textContent = displayText;
       const badge = document.getElementById("statusBadge");
       const prompt5 = document.getElementById("prompt5");
 
@@ -1175,59 +1405,67 @@
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
-      if (isListening && recognition) {
+      if (isListening && recognition && !overrideCfg) {
         try { recognition.stop(); } catch {}
       }
 
       const setSpeakingState = (speaking) => {
         isSpeaking = speaking;
-        badge.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "தயார் — பட்டனை அழுத்தி பேசுங்க";
-        badge.className = speaking ? "status-badge speaking" : "status-badge";
+        if (badge) {
+          badge.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "தயார் — பட்டனை அழுத்தி பேசுங்க";
+          badge.className = speaking ? "status-badge speaking" : "status-badge";
+        }
         if (prompt5) prompt5.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "மைக்கை தட்டுங்க";
 
-        if (!speaking && (pendingContext !== null || (alwaysLive && liveSessionActive))) {
+        if (!speaking && !overrideCfg && (pendingContext !== null || (alwaysLive && liveSessionActive))) {
           autoMicTimer = setTimeout(() => startMicSafe(), 350);
         }
       };
 
       setSpeakingState(true);
 
-      if (isVoiceMuted) {
+      if (isVoiceMuted && !overrideCfg) {
         setSpeakingState(false);
         return;
       }
 
-      // Primary: Neural Tamil voice via /api/tts with 0ms in-memory Blob cache
-      const cachedUrl = await fetchCachedTtsUrl(tamilSpokenText);
-      if (cachedUrl) {
-        try {
-          currentAudio = new Audio(cachedUrl);
-          currentAudio.playbackRate = 1.25;
-          currentAudio.preservesPitch = true;
-          currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
-          await currentAudio.play();
-          return;
-        } catch {
-          // Fall through to browser speechSynthesis if autoplay is blocked
+      // Primary: Neural TTS via /api/tts at configured calm pace (default 0.90x, no double-speeding)
+      if (cfg.engine !== "browser" && !String(cfg.voice).startsWith("browser:")) {
+        const cachedUrl = await fetchCachedTtsUrl(tamilSpokenText, cfg);
+        if (cachedUrl) {
+          try {
+            currentAudio = new Audio(cachedUrl);
+            currentAudio.playbackRate = 1.0;
+            currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
+            await currentAudio.play();
+            return;
+          } catch {
+            // Fall through to browser speechSynthesis
+          }
         }
       }
 
-      // Offline / Local Docker fallback: Browser speechSynthesis at brisk 1.25x rate
-      const voices = ("speechSynthesis" in window)
-        ? (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices())
-        : [];
-      const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
-                      || voices.find(v => /tamil/i.test(v.name));
-
-      if (tamilVoice && "speechSynthesis" in window) {
+      // Browser SpeechSynthesis fallback (60ms delay after cancel() prevents Chrome silent-hang bug)
+      if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
-        window.speechSynthesis.resume();
-        const utter = new SpeechSynthesisUtterance(tamilSpokenText);
-        utter.lang = "ta-IN";
-        utter.voice = tamilVoice;
-        utter.rate = 1.25;
-        utter.onend = utter.onerror = () => setSpeakingState(false);
-        window.speechSynthesis.speak(utter);
+        setTimeout(() => {
+          const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+          let chosenVoice = null;
+          if (String(cfg.voice).startsWith("browser:")) {
+            const targetName = cfg.voice.replace("browser:", "");
+            chosenVoice = voices.find(v => v.name === targetName);
+          } else {
+            chosenVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
+                       || voices.find(v => /tamil/i.test(v.name));
+          }
+          const utter = new SpeechSynthesisUtterance(tamilSpokenText);
+          utter.lang = chosenVoice?.lang || "ta-IN";
+          if (chosenVoice) utter.voice = chosenVoice;
+          utter.rate = Number(cfg.rate) || 0.90;
+          utter.pitch = 1 + (Number(cfg.pitch) || 0) / 30;
+          utter.onend = utter.onerror = () => setSpeakingState(false);
+          window.speechSynthesis.speak(utter);
+        }, 60);
         return;
       }
 
@@ -1421,6 +1659,13 @@
           `இப்போ நேரம் ${timeStr} (${dayStr}, ${dateStr}) அண்ணாச்சி.`,
           `இப்போ ${dayStr}, ${period} ${hr12} மணி ${istMin} நிமிடம் ஆகுது அண்ணாச்சி.`
         );
+        return true;
+      }
+
+      // 0D. Offline Conversational Fallback (only used when no server API key is set)
+      if (/உன் பேர்|உங்கள் பெயர்|who are you|your name/i.test(lower)) {
+        pendingContext = null;
+        speakTamil("என் பேர் குரல்டெஸ்க் அண்ணாச்சி, உங்க கடை கணக்கு உதவியாளர்.");
         return true;
       }
 
@@ -1637,6 +1882,8 @@
         const payload = {
           transcript: cleanedText,
           preferredProvider: activeProvider,
+          customPersona: voiceConfig.persona || "",
+          apiKeyOverride: voiceConfig.apiKey || "",
           pendingContext,
           chatHistory: chatHistory.slice(-2),
           currentDateTime: {
@@ -1881,6 +2128,7 @@
     }
 
     function toggleMic() {
+      unlockAudioContext();
       if (!recognition) {
         speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள பட்டன்களை அழுத்திப் பாருங்க.");
         return;
@@ -2060,17 +2308,97 @@
       else if (diff < -45) toggleDrawer(false);
     });
 
-    updateAlwaysLiveUI();
-    updateMuteUI();
-    renderLedger();
-    renderConversations();
-    setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
+    function populateAdminVoices() {
+      const group = document.getElementById("browserVoicesGroup");
+      if (!group || !("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      group.innerHTML = voices
+        .map(v => `<option value="browser:${v.name}">${v.name} (${v.lang})</option>`)
+        .join("");
+      const sel = document.getElementById("cfgVoice");
+      if (sel) sel.value = voiceConfig.voice;
+    }
 
-    // Pre-warm frequent Tamil TTS responses in the background for 0ms playback
-    setTimeout(() => {
-      fetchCachedTtsUrl(sanitizeTextForTamilTTS("வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?"));
-      fetchCachedTtsUrl(sanitizeTextForTamilTTS("சரி அண்ணாச்சி, ஸ்டாக்ல சேர்த்துட்டேன்."));
-    }, 800);
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        cachedVoices = window.speechSynthesis.getVoices();
+        populateAdminVoices();
+      };
+    }
+
+    if (isAdminRoute) {
+      populateAdminVoices();
+      document.getElementById("cfgEngine").value = voiceConfig.engine;
+      document.getElementById("cfgVoice").value = voiceConfig.voice;
+      document.getElementById("cfgRate").value = voiceConfig.rate;
+      document.getElementById("rateVal").textContent = `${Number(voiceConfig.rate).toFixed(2)}x`;
+      document.getElementById("cfgPitch").value = voiceConfig.pitch;
+      document.getElementById("pitchVal").textContent = `${voiceConfig.pitch} Hz`;
+      document.getElementById("cfgProvider").value = voiceConfig.provider;
+      document.getElementById("cfgApiKey").value = voiceConfig.apiKey || "";
+      document.getElementById("cfgPersona").value = voiceConfig.persona || "";
+
+      document.getElementById("cfgRate").oninput = e => {
+        document.getElementById("rateVal").textContent = `${Number(e.target.value).toFixed(2)}x`;
+      };
+      document.getElementById("cfgPitch").oninput = e => {
+        document.getElementById("pitchVal").textContent = `${e.target.value} Hz`;
+      };
+
+      document.getElementById("testVoiceBtn").onclick = () => {
+        unlockAudioContext();
+        const previewCfg = {
+          engine: document.getElementById("cfgEngine").value,
+          voice: document.getElementById("cfgVoice").value,
+          rate: Number(document.getElementById("cfgRate").value),
+          pitch: Number(document.getElementById("cfgPitch").value)
+        };
+        speakTamil(document.getElementById("demoSampleText").value, null, {}, previewCfg);
+      };
+
+      document.getElementById("stopTestBtn").onclick = () => {
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isSpeaking = false;
+      };
+
+      document.getElementById("saveAdminBtn").onclick = () => {
+        voiceConfig = {
+          engine: document.getElementById("cfgEngine").value,
+          voice: document.getElementById("cfgVoice").value,
+          rate: Number(document.getElementById("cfgRate").value),
+          pitch: Number(document.getElementById("cfgPitch").value),
+          provider: document.getElementById("cfgProvider").value,
+          apiKey: document.getElementById("cfgApiKey").value.trim(),
+          persona: document.getElementById("cfgPersona").value.trim()
+        };
+        activeProvider = voiceConfig.provider;
+        localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
+        localStorage.setItem("kuraldesk_provider", activeProvider);
+        const msg = document.getElementById("adminSaveMsg");
+        msg.style.display = "block";
+        setTimeout(() => { msg.style.display = "none"; }, 2500);
+      };
+
+      document.getElementById("resetStoreBtn").onclick = () => {
+        state = structuredClone(defaultState);
+        state.undoStack = [];
+        saveState();
+        alert("Store database reset to initial stock!");
+      };
+    } else {
+      updateAlwaysLiveUI();
+      updateMuteUI();
+      renderLedger();
+      renderConversations();
+      setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
+
+      // Pre-warm frequent Tamil TTS responses in the background at configured voice & calm speed
+      setTimeout(() => {
+        fetchCachedTtsUrl(sanitizeTextForTamilTTS("வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?"));
+        fetchCachedTtsUrl(sanitizeTextForTamilTTS("சரி அண்ணாச்சி, ஸ்டாக்ல சேர்த்துட்டேன்."));
+      }, 800);
+    }
   </script>
 </body>
 </html>

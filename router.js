@@ -1,14 +1,13 @@
 /**
  * KuralDesk AI — Multi-Provider LLM Router (Groq Default + Switchable Gemini)
  *
- * Default provider: "groq" (llama-3.3-70b-versatile, ~250ms latency)
- * Switchable at runtime via voice ("switch to gemini" / "switch to groq") or preferredProvider.
- * Reads keys securely from environment variables (GROQ_API_KEY, GEMINI_API_KEY).
+ * Default provider: "groq" (openai/gpt-oss-120b with reasoning_effort: "low")
+ * Switchable at runtime via voice ("switch to gemini" / "switch to groq") or /admin studio.
  */
 
 export const DEFAULT_PROVIDER = "groq";
 
-const GROQ_MODELS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
+const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
 
 async function callGroq({ systemPrompt, userContext, apiKey }) {
@@ -19,7 +18,7 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
     try {
       const payload = {
         model,
-        temperature: 0.1,
+        temperature: 0.2,
         max_tokens: 350,
         response_format: { type: "json_object" },
         messages: [
@@ -68,7 +67,7 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
     try {
       const genConfig = {
         responseMimeType: "application/json",
-        temperature: 0.1
+        temperature: 0.25
       };
       if (model === "gemini-2.5-flash") {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -107,16 +106,17 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
 }
 
 /**
- * Routes a KuralDesk AI parse request to Groq (default) or Gemini, with automatic failover.
- * Returns { ok: false, reason: "KEY_NOT_SET" } if neither key is configured.
+ * Routes a KuralDesk AI parse request to Groq or Gemini, with automatic failover.
  */
 export async function routeAIRequest({
   systemPrompt,
   userContext,
-  preferredProvider = DEFAULT_PROVIDER
+  preferredProvider = DEFAULT_PROVIDER,
+  apiKeyOverride = ""
 }) {
-  const groqKey = process.env.GROQ_API_KEY || "";
-  const geminiKey = process.env.GEMINI_API_KEY || "";
+  const override = (apiKeyOverride || "").trim();
+  const groqKey = (override.startsWith("gsk_") ? override : "") || process.env.GROQ_API_KEY || "";
+  const geminiKey = (override.startsWith("AIza") ? override : "") || process.env.GEMINI_API_KEY || "";
 
   if (!groqKey && !geminiKey) {
     return { ok: false, reason: "KEY_NOT_SET" };
