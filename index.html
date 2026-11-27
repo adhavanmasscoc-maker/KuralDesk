@@ -682,14 +682,88 @@
     let currentAudio = null;
 
     /**
-     * Displays the Tamil response and speaks it aloud.
-     * Uses native ta-IN speechSynthesis when available; otherwise streams /api/tts MP3
-     * so Tamil speech works reliably on Windows/Linux desktops without Tamil OS voice packs.
+     * Converts a non-negative integer into natural spoken Tamil words.
+     * @param {number|string} num - Integer value to convert.
+     * @returns {string} Tamil word representation.
+     */
+    function numberToTamilWords(num) {
+      num = Math.floor(Number(num));
+      if (isNaN(num) || num <= 0) return "பூஜ்ஜியம்";
+
+      const ones = ["", "ஒன்று", "இரண்டு", "மூன்று", "நான்கு", "ஐந்து", "ஆறு", "ஏழு", "எட்டு", "ஒன்பது"];
+      const teens = ["பத்து", "பதினொன்று", "பன்னிரண்டு", "பதின்மூன்று", "பதினான்கு", "பதினைந்து", "பதினாறு", "பதினேழு", "பதினெட்டு", "பத்தொன்பது"];
+      const tens = ["", "", "இருபது", "முப்பது", "நாற்பது", "ஐம்பது", "அறுபது", "எழுபது", "எண்பது", "தொண்ணூறு"];
+      const tensPrefix = ["", "", "இருபத்தி", "முப்பத்தி", "நாற்பத்தி", "ஐம்பத்தி", "அறுபத்தி", "எழுபத்தி", "எண்பத்தி", "தொண்ணூற்றி"];
+      const hundreds = ["", "நூறு", "இருநூறு", "முன்னூறு", "நானூறு", "ஐநூறு", "அறுநூறு", "எழுநூறு", "எண்ணூறு", "தொள்ளாயிரம்"];
+      const hundredsPrefix = ["", "நூற்றி", "இருநூற்றி", "முன்னூற்றி", "நானூற்றி", "ஐநூற்றி", "அறுநூற்றி", "எழுநூற்றி", "எண்ணூற்றி", "தொள்ளாயிரத்தி"];
+
+      const parts = [];
+
+      if (num >= 100000) {
+        const lakhs = Math.floor(num / 100000);
+        num %= 100000;
+        parts.push((lakhs === 1 ? "ஒரு " : numberToTamilWords(lakhs) + " ") + (num > 0 ? "லட்சத்தி" : "லட்சம்"));
+      }
+
+      if (num >= 1000) {
+        const th = Math.floor(num / 1000);
+        num %= 1000;
+        if (th === 1) {
+          parts.push(num > 0 ? "ஆயிரத்தி" : "ஆயிரம்");
+        } else {
+          parts.push(numberToTamilWords(th) + (num > 0 ? " ஆயிரத்தி" : " ஆயிரம்"));
+        }
+      }
+
+      if (num >= 100) {
+        const h = Math.floor(num / 100);
+        num %= 100;
+        parts.push(num > 0 ? hundredsPrefix[h] : hundreds[h]);
+      }
+
+      if (num >= 20) {
+        const t = Math.floor(num / 10);
+        const o = num % 10;
+        parts.push(o > 0 ? `${tensPrefix[t]} ${ones[o]}` : tens[t]);
+      } else if (num >= 10) {
+        parts.push(teens[num - 10]);
+      } else if (num > 0) {
+        parts.push(ones[num]);
+      }
+
+      return parts.join(" ").trim();
+    }
+
+    /**
+     * Converts ASCII digits, currency symbols, and common English units into pure Tamil words
+     * so TTS never switches to an English voice mid-sentence.
+     * @param {string} text - Display Tamil text containing digits.
+     * @returns {string} Pure Tamil spoken string.
+     */
+    function sanitizeTextForTamilTTS(text) {
+      return text
+        .replace(/₹\s*(\d+(?:\.\d+)?)/g, "$1 ரூபாய்")
+        .replace(/\bkg\b/gi, "கிலோ")
+        .replace(/\bliter\b|\blitre\b|\bl\b/gi, "லிட்டர்")
+        .replace(/\b0\.5\b/g, "அரை")
+        .replace(/\b0\.25\b/g, "கால்")
+        .replace(/\b0\.75\b/g, "முக்கால்")
+        .replace(/\b1\.5\b/g, "ஒன்றரை")
+        .replace(/(\d+)\.5\b/g, (_, n) => `${numberToTamilWords(n)} அரை`)
+        .replace(/(\d+)\.25\b/g, (_, n) => `${numberToTamilWords(n)} கால்`)
+        .replace(/(\d+)\.75\b/g, (_, n) => `${numberToTamilWords(n)} முக்கால்`)
+        .replace(/\b\d+\b/g, (match) => numberToTamilWords(match));
+    }
+
+    /**
+     * Displays the Tamil response (keeping readable digits on screen) and speaks it aloud
+     * using pure Tamil words via native ta-IN speechSynthesis or /api/tts MP3 fallback.
      * @param {string} text - Colloquial Tamil Unicode response for the shopkeeper.
      */
     function speakTamil(text) {
       lastTamilReply = text;
       document.getElementById("aiReply").textContent = text;
+      const tamilSpokenText = sanitizeTextForTamilTTS(text);
       const badge = document.getElementById("statusBadge");
 
       if (currentAudio) {
@@ -707,7 +781,7 @@
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
 
-        const utter = new SpeechSynthesisUtterance(text);
+        const utter = new SpeechSynthesisUtterance(tamilSpokenText);
         utter.lang = "ta-IN";
         utter.voice = tamilVoice;
         utter.rate = 0.96;
@@ -726,7 +800,7 @@
 
       // Cloud / Serverless Tamil MP3 fallback for desktop browsers lacking ta-IN voices
       try {
-        currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(text)}`);
+        currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(tamilSpokenText)}`);
         badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
         badge.className = "status-badge speaking";
         currentAudio.onended = currentAudio.onerror = () => {
