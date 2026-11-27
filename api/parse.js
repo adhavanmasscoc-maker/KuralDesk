@@ -135,7 +135,7 @@ export default async function handler(req, res) {
   "uiDisplayText": "Clean Tamil string with numbers/₹ for screen display"
 }`;
 
-  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  const models = ["gemini-3.8-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
   let lastErr = "";
 
   for (const model of models) {
@@ -144,7 +144,7 @@ export default async function handler(req, res) {
         responseMimeType: "application/json",
         temperature: 0.1
       };
-      if (model.startsWith("gemini-2.5")) {
+      if (model.startsWith("gemini-2.5") || model.startsWith("gemini-3")) {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
