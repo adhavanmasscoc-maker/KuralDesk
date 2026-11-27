@@ -804,6 +804,11 @@
         <div class="section-title"><span>🕒 சமீபத்திய பதிவுகள்</span><span>நேரம்</span></div>
         <div class="list-box" id="txList"></div>
       </div>
+
+      <div id="convSection">
+        <div class="section-title"><span>💬 உரையாடல் பதிவு (Voice Log)</span><span>நேரம்</span></div>
+        <div class="list-box" id="convList"></div>
+      </div>
     </div>
   </section>
 
@@ -1030,16 +1035,61 @@
     let isVoiceMuted = false;
     let pendingContext = null;
     const chatHistory = [];
+    let conversationLog = JSON.parse(localStorage.getItem("kuraldesk_conversations_v1") || "[]");
 
     /**
-     * Pushes a user or assistant turn into the 6-turn sliding conversation memory.
+     * Renders the full voice-as-text conversation log in the Swipe-Up Drawer.
+     */
+    function renderConversations() {
+      const convEl = document.getElementById("convList");
+      if (!convEl) return;
+      convEl.innerHTML = conversationLog.length
+        ? conversationLog.slice(0, 10).map(c => `
+            <div class="row">
+              <span style="max-width:75%;overflow:hidden;text-overflow:ellipsis;">
+                <strong>${c.role === "user" ? "🎙️ அண்ணாச்சி:" : "🤖 AI:"}</strong> ${c.text}
+              </span>
+              <span style="color:var(--muted);font-size:0.78rem;">${c.time || ""}</span>
+            </div>
+          `).join("")
+        : `<div class="row" style="color:var(--muted);">உரையாடல் பதிவு இல்லை</div>`;
+    }
+
+    /**
+     * Pushes a user or assistant turn into the 6-turn sliding memory,
+     * saves locally, and syncs to /api/conversation (data/conversations.json).
      * @param {"user"|"assistant"} role - Speaker role.
      * @param {string} text - Spoken/displayed message text.
+     * @param {Object} meta - Optional metadata (spokenText, intent, uiCommand).
      */
-    function pushChatHistory(role, text) {
+    function pushChatHistory(role, text, meta = {}) {
       if (!text) return;
       chatHistory.push({ role, text });
       if (chatHistory.length > 6) chatHistory.shift();
+
+      const now = new Date();
+      const entry = {
+        id: `MSG-${Date.now()}`,
+        role,
+        text,
+        spokenText: meta.spokenText || null,
+        intent: meta.intent || null,
+        uiCommand: meta.uiCommand || null,
+        date: now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+        time: now.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+        timestamp: now.toISOString()
+      };
+
+      conversationLog.unshift(entry);
+      if (conversationLog.length > 100) conversationLog = conversationLog.slice(0, 100);
+      localStorage.setItem("kuraldesk_conversations_v1", JSON.stringify(conversationLog));
+      renderConversations();
+
+      fetch("/api/conversation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entry })
+      }).catch(() => {});
     }
     let alwaysLive = localStorage.getItem("kuraldesk_always_live") !== "false";
     let liveSessionActive = false;
@@ -1105,13 +1155,13 @@
      * @param {string} displayText - Screen display text (can include digits/₹).
      * @param {string|null} spokenOverride - Optional pure Tamil words reply from Gemini.
      */
-    async function speakTamil(displayText, spokenOverride = null) {
+    async function speakTamil(displayText, spokenOverride = null, meta = {}) {
       lastTamilReply = displayText;
-      pushChatHistory("assistant", displayText);
+      const tamilSpokenText = sanitizeTextForTamilTTS(spokenOverride || displayText);
+      pushChatHistory("assistant", displayText, { spokenText: tamilSpokenText, ...meta });
       document.getElementById("aiReply").textContent = displayText;
       const reply5 = document.getElementById("reply5");
       if (reply5) reply5.textContent = displayText;
-      const tamilSpokenText = sanitizeTextForTamilTTS(spokenOverride || displayText);
       const badge = document.getElementById("statusBadge");
       const prompt5 = document.getElementById("prompt5");
 
@@ -1145,7 +1195,7 @@
       if (cachedUrl) {
         try {
           currentAudio = new Audio(cachedUrl);
-          currentAudio.playbackRate = 1.08;
+          currentAudio.playbackRate = 1.25;
           currentAudio.preservesPitch = true;
           currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
           await currentAudio.play();
@@ -1388,8 +1438,8 @@
         }
       }
 
-      // 2. Stock Query
-      if (/ஸ்டாக்|எவ்ளோ இருக்கு|stock/i.test(lower) && !/வந்துருக்கு|வந்திருக்கு|வரவு|arrived|added/i.test(lower)) {
+      // 2. Stock Query (never hijack "ஸ்டாக் வந்து இருக்கு" / "arrived")
+      if (/ஸ்டாக்|எவ்ளோ இருக்கு|stock/i.test(lower) && !/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|arrived|added/i.test(lower)) {
         const key = matchItemAlias(lower) || "ponni_rice";
         const item = state.inventory[key];
         pendingContext = null;
@@ -1397,8 +1447,8 @@
         return true;
       }
 
-      // 3. Restock (ask follow-up if item is missing, e.g. "10kg stock arrived")
-      if (/வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|added|arrived|vanthuruchu/i.test(lower)) {
+      // 3. Restock (ask follow-up if item is missing, e.g. "சரி 10kg ஸ்டாக் வந்து இருக்கு")
+      if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|added|arrived|vanthuruchu/i.test(lower)) {
         const qty = extractQty(lower, 0);
         const key = matchItemAlias(lower);
         if (!key) {
@@ -1520,12 +1570,30 @@
       const prompt5 = document.getElementById("prompt5");
       if (prompt5) prompt5.textContent = "⚡ கணக்கு போடுகிறது...";
 
-      // Fast-path (~10ms) for voice drawer, time, undo, clear commands & pending replies
-      if (tryLocalFastPath(cleanedText)) {
+      // Instant UI-only fast-path (drawer, theme, mute, clear) — grocery/stock intents go to Gemini first
+      const lower = cleanedText.toLowerCase().trim();
+      const isLedgerOpen = drawer.classList.contains("open");
+      if (/கணக்கு திற|ஸ்டாக் திற|கணக்கு காட்டு|ஸ்டாக் காட்டு|open ledger|open stock|show ledger|show stock|ledger open|mela thooku|மேலே இழு/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("OPEN_LEDGER");
+        speakTamil("சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.");
         return;
       }
+      if (
+        /கணக்கு மூடு|ஸ்டாக் மூடு|கீழே தள்ளு|close ledger|close stock|hide ledger|drawer close|close panra|க்ளோஸ் பண்றா|க்ளோஸ் பண்ணு|இதை மூடு|keela thallu/i.test(lower)
+        || (isLedgerOpen && /close|மூடு|க்ளோஸ்/i.test(lower))
+        || /^(close|மூடு)$/i.test(lower)
+      ) {
+        pendingContext = null;
+        executeUiCommand("CLOSE_LEDGER");
+        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.");
+        return;
+      }
+      if (/ui\s*1|first ui|classic ui/i.test(lower)) { executeUiCommand("SWITCH_UI_1"); speakTamil("முதல் டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
+      if (/ui\s*2|second ui|visualizer|template 5/i.test(lower)) { executeUiCommand("SWITCH_UI_2"); speakTamil("இரண்டாவது டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
+      if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) { executeUiCommand("STOP_SPEAKING"); return; }
 
-      // Complex or ambiguous queries -> Gemini 2.5 Flash (/api/parse)
+      // Primary NLP: Gemini via /api/parse (handles ADD_STOCK vs CHECK_STOCK, QUERY_HISTORY, multi-turn pendingContext)
       try {
         const headers = { "Content-Type": "application/json" };
         if (geminiKey) headers["x-gemini-key"] = geminiKey;
@@ -1542,7 +1610,7 @@
             timestampMs: Date.now()
           },
           uiState: {
-            isLedgerOpen: drawer.classList.contains("open"),
+            isLedgerOpen,
             activeUiTheme: document.body.classList.contains("ui-template5") ? "UI 2" : "UI 1",
             isVoiceMuted
           },
@@ -1574,7 +1642,12 @@
           }
         }
       } catch (err) {
-        console.warn("Serverless /api/parse unavailable (running local/offline):", err);
+        console.warn("Serverless /api/parse unavailable (falling back to offline engine):", err);
+      }
+
+      // Offline / Zero-Key Fallback Engine
+      if (tryLocalFastPath(cleanedText)) {
+        return;
       }
 
       pendingContext = null;
@@ -1656,19 +1729,22 @@
 
       const displayText = parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || "சரி அண்ணாச்சி.";
       const spokenText = parsed.spokenReply || parsed.tamil_reply || displayText;
-      speakTamil(displayText, spokenText);
+      speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
-    // Tamil India Speech Recognition
+    // Tamil India Speech Recognition with Full-Sentence Buffer + 1.5s Silence Debounce
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
+    let fullTranscriptBuffer = "";
+    let silenceTimer = null;
+    let isManualStop = false;
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
       recognition.lang = "ta-IN";
       recognition.interimResults = true;
-      recognition.continuous = false;
+      recognition.continuous = true;
 
       recognition.onstart = () => {
         isListening = true;
@@ -1689,24 +1765,58 @@
       };
 
       recognition.onresult = (event) => {
-        const lastIdx = event.results.length - 1;
-        const raw = event.results[lastIdx][0].transcript;
-        const cleaned = deduplicateTranscript(raw);
-        document.getElementById("userHeard").textContent = `"${cleaned}"`;
-        const heard5 = document.getElementById("heard5");
-        if (heard5) heard5.textContent = `"${cleaned}"`;
-        if (event.results[lastIdx].isFinal) {
-          processCommand(cleaned);
+        clearTimeout(silenceTimer);
+        let interimTranscript = "";
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const chunk = deduplicateTranscript(event.results[i][0].transcript);
+          if (!chunk) continue;
+          if (event.results[i].isFinal) {
+            fullTranscriptBuffer = deduplicateTranscript(`${fullTranscriptBuffer} ${chunk}`);
+          } else {
+            interimTranscript = `${interimTranscript} ${chunk}`.trim();
+          }
         }
+
+        const liveDisplay = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
+        if (liveDisplay) {
+          document.getElementById("userHeard").textContent = `"${liveDisplay}"`;
+          const heard5 = document.getElementById("heard5");
+          if (heard5) heard5.textContent = `"${liveDisplay}"`;
+        }
+
+        // Wait 1.5s of silence after speech stops before dispatching the complete sentence
+        silenceTimer = setTimeout(() => {
+          isManualStop = true;
+          try { recognition.stop(); } catch {}
+        }, 1500);
       };
 
       recognition.onerror = (e) => {
+        clearTimeout(silenceTimer);
         stopListening();
         if (e.error === "no-speech" && alwaysLive && liveSessionActive && !isSpeaking) {
           autoMicTimer = setTimeout(() => startMicSafe(), 400);
         }
       };
-      recognition.onend = () => stopListening();
+
+      recognition.onend = () => {
+        clearTimeout(silenceTimer);
+        const finalSentence = deduplicateTranscript(fullTranscriptBuffer);
+
+        // If Chrome cut off early on a tiny pause, keep listening until 1.5s silence
+        if (!isManualStop && finalSentence.length > 0 && liveSessionActive && !isSpeaking) {
+          try { recognition.start(); return; } catch {}
+        }
+
+        fullTranscriptBuffer = "";
+        isManualStop = false;
+        stopListening();
+
+        if (finalSentence) {
+          processCommand(finalSentence);
+        }
+      };
     }
 
     function stopListening() {
@@ -1729,12 +1839,20 @@
         return;
       }
       if (isListening) {
-        liveSessionActive = false;
+        clearTimeout(silenceTimer);
         clearTimeout(autoMicTimer);
+        if (fullTranscriptBuffer.trim()) {
+          isManualStop = true;
+        } else {
+          liveSessionActive = false;
+          isManualStop = true;
+        }
         recognition.stop();
       } else {
         isVoiceMuted = false;
         liveSessionActive = true;
+        isManualStop = false;
+        fullTranscriptBuffer = "";
         if (currentAudio) { currentAudio.pause(); currentAudio = null; }
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         isSpeaking = false;
@@ -1923,6 +2041,7 @@
     updateKeyStatusUI();
     updateAlwaysLiveUI();
     renderLedger();
+    renderConversations();
     setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
 
     // Pre-warm frequent Tamil TTS responses in the background for 0ms playback

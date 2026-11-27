@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import parseHandler from "./api/parse.js";
 import ttsHandler from "./api/tts.js";
+import conversationHandler from "./api/conversation.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -59,6 +60,9 @@ app.post("/api/state", (req, res) => {
 app.post("/api/parse", (req, res) => parseHandler(req, res));
 app.get("/api/tts", (req, res) => ttsHandler(req, res));
 app.post("/api/tts", (req, res) => ttsHandler(req, res));
+app.get("/api/conversation", (req, res) => conversationHandler(req, res));
+app.post("/api/conversation", (req, res) => conversationHandler(req, res));
+app.delete("/api/conversation", (req, res) => conversationHandler(req, res));
 
 app.listen(PORT, () => {
   console.log(`KuralDesk AI running on http://localhost:${PORT}`);
