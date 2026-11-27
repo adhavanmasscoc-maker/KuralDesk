@@ -5,22 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KuralDesk AI (குரல்டெஸ்க் AI) — Voice-First Kirana POS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     /* ==========================================================================
-       KuralDesk AI — Design System Tokens (Warm Saffron/Gold & Obsidian Dark)
+       KuralDesk AI — Warm Saffron & Obsidian Bento Design System
        ========================================================================== */
     :root {
-      --bg: #090d16;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: rgba(255, 255, 255, 0.09);
-      --accent: #f59e0b;
-      --accent-glow: rgba(245, 158, 11, 0.35);
+      --bg: #0c0908;
+      --bg-glow: #22120b;
+      --surface: rgba(24, 18, 16, 0.92);
+      --surface-2: #241915;
+      --border: rgba(245, 158, 11, 0.16);
+      --saffron: #d9531e;
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
       --emerald: #10b981;
       --danger: #ef4444;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --text: #faf6f0;
+      --muted: #a89f99;
     }
 
     * {
@@ -32,7 +34,7 @@
     }
 
     body {
-      background: radial-gradient(circle at 50% 25%, #162038 0%, var(--bg) 70%);
+      background: radial-gradient(circle at 50% 18%, var(--bg-glow) 0%, var(--bg) 72%);
       color: var(--text);
       font-family: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
       height: 100dvh;
@@ -42,7 +44,7 @@
       justify-content: space-between;
     }
 
-    /* Minimal Top Header */
+    /* Top Bento Header */
     header {
       display: flex;
       align-items: center;
@@ -57,24 +59,30 @@
       gap: 10px;
     }
 
-    .brand-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 12px var(--emerald);
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--gold), var(--saffron));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #0c0908;
+      font-size: 1rem;
+      box-shadow: 0 6px 18px rgba(217, 83, 30, 0.35);
     }
 
     .brand h1 {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
-      font-size: 1.12rem;
+      font-size: 1.08rem;
       font-weight: 800;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
     }
 
     .brand span {
-      font-size: 0.78rem;
-      color: var(--accent);
+      display: block;
+      font-size: 0.72rem;
+      color: var(--gold);
       font-weight: 700;
     }
 
@@ -88,9 +96,9 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 6px 10px;
+      padding: 6px 11px;
       border-radius: 999px;
-      background: rgba(245, 158, 11, 0.14);
+      background: var(--gold-soft);
       border: 1px solid rgba(245, 158, 11, 0.35);
       color: #fcd34d;
       cursor: pointer;
@@ -103,39 +111,39 @@
     }
 
     .icon-btn {
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
       color: var(--text);
-      width: 40px;
-      height: 40px;
-      border-radius: 13px;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
       display: grid;
       place-items: center;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       cursor: pointer;
     }
 
-    /* Center Stage: Giant Mic + AI Reply */
+    /* Center Stage */
     main {
       flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 0 22px 72px;
+      padding: 0 20px 74px;
       text-align: center;
       position: relative;
     }
 
     .status-badge {
-      background: rgba(245, 158, 11, 0.14);
+      background: var(--gold-soft);
       border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fcd34d;
+      color: #fde68a;
       padding: 6px 16px;
       border-radius: 999px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
       transition: all 0.25s ease;
     }
 
@@ -151,32 +159,32 @@
       color: #6ee7b7;
     }
 
-    /* Giant Mic Orb */
+    /* Giant Sacred-Gold Mic Orb */
     .mic-wrapper {
       position: relative;
-      width: 192px;
-      height: 192px;
+      width: 190px;
+      height: 190px;
       display: grid;
       place-items: center;
-      margin-bottom: 26px;
+      margin-bottom: 24px;
     }
 
     .pulse-ring {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      border: 2px solid var(--accent);
+      border: 2px solid var(--gold);
       opacity: 0;
       pointer-events: none;
     }
 
     .mic-wrapper.listening .pulse-ring {
       border-color: var(--danger);
-      animation: ripple 1.6s infinite ease-out;
+      animation: ripple 1.5s infinite ease-out;
     }
 
     .mic-wrapper.listening .pulse-ring:nth-child(2) {
-      animation-delay: 0.55s;
+      animation-delay: 0.5s;
     }
 
     @keyframes ripple {
@@ -185,20 +193,20 @@
     }
 
     .mic-btn {
-      width: 166px;
-      height: 166px;
+      width: 162px;
+      height: 162px;
       border-radius: 50%;
-      border: none;
-      background: linear-gradient(145deg, #fbbf24, #d97706);
-      box-shadow: 0 18px 45px var(--accent-glow), inset 0 2px 6px rgba(255,255,255,0.45);
-      color: #090d16;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      background: linear-gradient(145deg, #fbbf24, var(--saffron));
+      box-shadow: 0 20px 50px rgba(217, 83, 30, 0.42), inset 0 2px 8px rgba(255, 255, 255, 0.4);
+      color: #0c0908;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: transform 0.18s ease, background 0.25s ease, box-shadow 0.25s ease;
+      transition: transform 0.16s ease, box-shadow 0.25s ease;
       z-index: 2;
     }
 
@@ -208,13 +216,13 @@
 
     .mic-wrapper.listening .mic-btn {
       background: linear-gradient(145deg, #f87171, #dc2626);
-      box-shadow: 0 18px 50px rgba(239, 68, 68, 0.5);
+      box-shadow: 0 18px 50px rgba(239, 68, 68, 0.52);
       color: #fff;
     }
 
     .mic-icon {
-      width: 56px;
-      height: 56px;
+      width: 54px;
+      height: 54px;
     }
 
     .mic-label {
@@ -222,37 +230,59 @@
       font-weight: 800;
     }
 
-    /* Live Spoken & AI Reply Box */
+    /* Bento Dialogue Card */
     .dialogue-card {
       width: 100%;
-      max-width: 440px;
-      background: rgba(17, 24, 39, 0.88);
-      backdrop-filter: blur(14px);
+      max-width: 450px;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
       border: 1px solid var(--border);
       border-radius: 22px;
-      padding: 18px 20px;
+      padding: 16px 18px;
       min-height: 118px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       gap: 8px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+      position: relative;
+      text-align: left;
+    }
+
+    .dialogue-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
 
     .user-heard {
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       color: var(--muted);
       font-style: italic;
+      flex: 1;
+    }
+
+    .replay-btn {
+      background: var(--gold-soft);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .ai-reply {
-      font-size: 1.16rem;
+      font-size: 1.12rem;
       font-weight: 700;
       line-height: 1.55;
       color: #fff;
     }
 
-    /* Quick Demo Phrases */
+    /* Quick-Action Tamil & Tanglish Demo Commands */
     .quick-chips {
       display: flex;
       gap: 8px;
@@ -266,38 +296,37 @@
 
     .chip {
       flex: 0 0 auto;
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border);
-      color: #e2e8f0;
+      color: #f3ece4;
       padding: 8px 13px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
+      transition: background 0.15s ease;
     }
-    .chip:active { background: rgba(245, 158, 11, 0.25); }
+    .chip:active { background: rgba(245, 158, 11, 0.28); }
 
-    /* Swipe-Up Statistical Bottom Sheet */
+    /* Swipe-Up Statistical Bento Drawer */
     .drawer {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
       height: 82dvh;
-      background: #0f172a;
-      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      background: #140f0d;
+      border-top: 1px solid rgba(245, 158, 11, 0.25);
       border-radius: 28px 28px 0 0;
       transform: translateY(calc(100% - 64px));
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 30;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.65);
     }
 
-    .drawer.open {
-      transform: translateY(0);
-    }
+    .drawer.open { transform: translateY(0); }
 
     .drawer-handle-area {
       height: 64px;
@@ -314,17 +343,14 @@
       width: 44px;
       height: 5px;
       border-radius: 99px;
-      background: rgba(255, 255, 255, 0.28);
+      background: rgba(245, 158, 11, 0.38);
       margin-bottom: 8px;
     }
 
     .handle-title {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
-      color: #cbd5e1;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      color: #e7dcd3;
     }
 
     .drawer-body {
@@ -343,7 +369,7 @@
     }
 
     .kpi-card {
-      background: var(--surface);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 12px;
@@ -353,26 +379,26 @@
     .kpi-val {
       font-size: 1.2rem;
       font-weight: 800;
-      color: var(--accent);
+      color: var(--gold);
     }
 
     .kpi-lbl {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
       margin-top: 3px;
     }
 
     .section-title {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 800;
-      color: #e2e8f0;
+      color: #f3ece4;
       margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
     }
 
     .list-box {
-      background: var(--surface);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 18px;
       overflow: hidden;
@@ -383,17 +409,17 @@
       justify-content: space-between;
       align-items: center;
       padding: 13px 16px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.92rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.9rem;
     }
     .row:last-child { border-bottom: none; }
 
     .low-badge {
-      background: rgba(239, 68, 68, 0.2);
+      background: rgba(239, 68, 68, 0.22);
       color: #fca5a5;
       padding: 2px 8px;
       border-radius: 8px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       margin-left: 6px;
     }
@@ -410,7 +436,7 @@
     }
     .modal.show { display: grid; }
     .modal-card {
-      background: #1e293b;
+      background: #1f1613;
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 22px;
@@ -421,21 +447,18 @@
       gap: 14px;
     }
     .modal-card input {
-      background: #0f172a;
+      background: #0c0908;
       border: 1px solid var(--border);
       color: #fff;
       padding: 12px;
       border-radius: 12px;
       font-size: 0.9rem;
     }
-    .btn-row {
-      display: flex;
-      gap: 10px;
-    }
+    .btn-row { display: flex; gap: 10px; }
     .save-btn {
       flex: 1;
-      background: var(--accent);
-      color: #090d16;
+      background: linear-gradient(135deg, var(--gold), var(--saffron));
+      color: #0c0908;
       border: none;
       padding: 12px;
       border-radius: 12px;
@@ -457,7 +480,7 @@
 
   <header>
     <div class="brand">
-      <span class="brand-dot"></span>
+      <div class="brand-mark">கு</div>
       <div>
         <h1>KuralDesk AI</h1>
         <span>அண்ணாச்சி கடை உதவியாளர்</span>
@@ -484,7 +507,10 @@
     </div>
 
     <div class="dialogue-card">
-      <div class="user-heard" id="userHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+      <div class="dialogue-top">
+        <div class="user-heard" id="userHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+        <button class="replay-btn" id="replayBtn" title="மீண்டும் கேட்க">🔊 கேட்க</button>
+      </div>
       <div class="ai-reply" id="aiReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
     </div>
 
@@ -498,11 +524,11 @@
     </div>
   </main>
 
-  <!-- Swipe-Up Statistical Bottom Sheet -->
+  <!-- Swipe-Up Statistical Bento Drawer -->
   <section class="drawer" id="drawer">
     <div class="drawer-handle-area" id="drawerHandle">
       <div class="pill"></div>
-      <div class="handle-title" id="handleTitle">▲ கடை கணக்கு & ஸ்டாக் (மேலே இழுக்கவும்)</div>
+      <div class="handle-title" id="handleTitle">▲ கடை கணக்கு &amp; ஸ்டாக் (மேலே இழுக்கவும்)</div>
     </div>
 
     <div class="drawer-body">
@@ -538,17 +564,17 @@
     </div>
   </section>
 
-  <!-- Gemini API Key Settings Modal -->
+  <!-- Optional Gemini API Key Modal -->
   <div class="modal" id="apiModal">
     <div class="modal-card">
-      <h3 style="font-size:1.05rem;">KuralDesk AI — Gemini 2.5 Flash Key</h3>
+      <h3 style="font-size:1.05rem;">KuralDesk AI — Gemini 2.5 Flash</h3>
       <p style="font-size:0.82rem; color:var(--muted); line-height:1.45;">
-        <strong>Status:</strong> <span id="modalKeyNotice">Gemini API key not set — using built-in Offline Tamil Slang Engine.</span>
+        <strong>Status:</strong> <span id="modalKeyNotice">Checking server key...</span>
       </p>
-      <input type="password" id="apiKeyInput" placeholder="AIzaSy... (Optional)" />
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy... (Optional Override)" />
       <div class="btn-row">
         <button class="save-btn" id="saveKeyBtn">Save Key</button>
-        <button class="reset-btn" id="resetDemoBtn" title="Reset Demo Data">Reset DB</button>
+        <button class="reset-btn" id="resetDemoBtn">Reset DB</button>
       </div>
     </div>
   </div>
@@ -579,17 +605,28 @@
 
     let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
     let geminiKey = localStorage.getItem("kuraldesk_gemini_key") || "";
+    let lastTamilReply = "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?";
+    let cachedVoices = [];
+
+    if ("speechSynthesis" in window) {
+      const loadVoices = () => { cachedVoices = window.speechSynthesis.getVoices(); };
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
 
     /**
-     * Updates the header badge and settings modal to reflect whether a Gemini API key is configured.
+     * Updates the header badge and settings modal to reflect API key state.
+     * @param {boolean} serverActive - True when Vercel /api/parse has a configured key.
      */
-    function updateKeyStatusUI() {
+    function updateKeyStatusUI(serverActive = false) {
       const badge = document.getElementById("keyStatusBadge");
       const notice = document.getElementById("modalKeyNotice");
-      if (geminiKey) {
-        badge.textContent = "Gemini 2.5 Flash Active";
+      if (geminiKey || serverActive) {
+        badge.textContent = serverActive ? "Secured Cloud AI Active" : "Gemini 2.5 Flash Active";
         badge.classList.add("connected");
-        notice.textContent = "Gemini API key configured. Cloud Tamil Slang NLP is active.";
+        notice.textContent = serverActive
+          ? "Secured Vercel server key active via /api/parse."
+          : "Custom Gemini API key active in browser storage.";
       } else {
         badge.textContent = "Key Not Set • Offline Tamil";
         badge.classList.remove("connected");
@@ -643,24 +680,38 @@
     }
 
     /**
-     * Displays the Tamil response in the dialogue card and speaks it aloud via ta-IN TTS.
-     * @param {string} text - Colloquial Tamil response for the shopkeeper.
+     * Displays the Tamil response and speaks it aloud using the best available ta-IN voice.
+     * Explicitly selects a Tamil voice object to prevent silent or English-accented fallback.
+     * @param {string} text - Colloquial Tamil Unicode response for the shopkeeper.
      */
     function speakTamil(text) {
+      lastTamilReply = text;
       document.getElementById("aiReply").textContent = text;
       const badge = document.getElementById("statusBadge");
       if (!("speechSynthesis" in window)) return;
 
       window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+
+      const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+      const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
+                      || voices.find(v => /tamil/i.test(v.name));
+
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "ta-IN";
-      utter.rate = 0.98;
+      if (tamilVoice) utter.voice = tamilVoice;
+      utter.rate = 0.96;
+      utter.pitch = 1.0;
 
       utter.onstart = () => {
-        badge.textContent = "🔊 AI பதில் சொல்கிறது...";
+        badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
         badge.className = "status-badge speaking";
       };
       utter.onend = () => {
+        badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
+        badge.className = "status-badge";
+      };
+      utter.onerror = () => {
         badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
         badge.className = "status-badge";
       };
@@ -668,48 +719,34 @@
     }
 
     /**
-     * Routes a spoken Tamil/Tanglish command to Gemini 2.5 Flash (when keyed)
-     * or falls back to the deterministic Offline Tamil Slang MCP Engine.
-     * @param {string} spokenText - Raw transcript from Web Speech API or demo chip.
+     * Routes a spoken Tamil/Tanglish command through the secure /api/parse serverless endpoint
+     * and falls back cleanly to the deterministic Offline Tamil Slang Engine if unkeyed or offline.
+     * @param {string} spokenText - Raw transcript from Web Speech API or quick-action chip.
      */
     async function processCommand(spokenText) {
       document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${spokenText}"`;
       document.getElementById("statusBadge").textContent = "⚡ கணக்கு போடுகிறது...";
 
-      if (geminiKey) {
-        try {
-          const prompt = `You are KuralDesk AI, a street-smart, respectful Tamil Kirana shop assistant speaking ONLY in natural colloquial Tamil (Madurai/Chennai Annachi slang). Never use English words in tamil_reply.
-Current Store DB: ${JSON.stringify(state)}
-Shopkeeper said: "${spokenText}"
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (geminiKey) headers["x-gemini-key"] = geminiKey;
 
-Normalize Tamil/Tanglish local units: "அரை கிலோ" / "arai kilo" = 0.5, "கால் கிலோ" / "kaal kilo" = 0.25, "முக்கால் கிலோ" / "mukaal kilo" = 0.75, "கட்டு" / "kattu" = 1.
-Return ONLY valid JSON:
-{
-  "action": "SALE" | "RESTOCK" | "STOCK_QUERY" | "STATS_QUERY",
-  "updates": [
-    { "key": "ponni_rice|toor_dal|sugar|keerai|oil", "qty_delta": number, "new_price": number|null }
-  ],
-  "sale_amount": number,
-  "udhaar_customer": string|null,
-  "tx_summary": string,
-  "tamil_reply": "Natural colloquial Tamil reply addressing Annachi"
-}`;
+        const res = await fetch("/api/parse", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ spokenText, state })
+        });
 
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          });
+        if (res.ok) {
           const data = await res.json();
-          const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
-          executeMcpTools(parsed);
-          return;
-        } catch (err) {
-          console.warn("Falling back to offline Tamil engine:", err);
+          if (data.ok && data.parsed) {
+            updateKeyStatusUI(!geminiKey);
+            executeMcpTools(data.parsed);
+            return;
+          }
         }
+      } catch (err) {
+        console.warn("Serverless /api/parse unavailable (running local/offline):", err);
       }
 
       // Deterministic Offline Tamil & Tanglish Slang MCP Engine (Zero-Key Guarantee)
@@ -878,6 +915,8 @@ Return ONLY valid JSON:
       if (isListening) recognition.stop();
       else recognition.start();
     });
+
+    document.getElementById("replayBtn").addEventListener("click", () => speakTamil(lastTamilReply));
 
     // Swipe-Up / Swipe-Down Drawer Gesture
     const drawer = document.getElementById("drawer");
