@@ -1,6 +1,6 @@
 /**
  * Vercel Serverless Function: /api/parse
- * Production Mega System Prompt + Structured JSON Schema for KuralDesk AI
+ * Agentic Mega System Prompt + UI_CONTROL + Structured JSON Schema for KuralDesk AI
  * Powered by Gemini 2.5 Flash (temperature: 0.1, thinkingBudget: 0).
  */
 export default async function handler(req, res) {
@@ -27,6 +27,12 @@ export default async function handler(req, res) {
     timestampMs: Date.now()
   };
 
+  const uiState = body.uiState || {
+    isLedgerOpen: false,
+    activeUiTheme: "UI 1",
+    isVoiceMuted: false
+  };
+
   const shopState = body.shopState || {
     inventory: Object.values(body.state?.inventory || {}).map(i => ({
       name: i.name, price: i.price, stock: i.qty, unit: i.unit
@@ -34,13 +40,18 @@ export default async function handler(req, res) {
     udhaarLedger: Object.entries(body.state?.udhaar || {}).map(([customer, balance]) => ({
       customer, balance
     })),
-    todaySales: body.state?.todaySales || 0
+    todaySales: body.state?.todaySales || 0,
+    recentTransactions: []
   };
 
   const pendingContext = body.pendingContext || null;
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
 
-  const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), an ultra-fast, intelligent Tamil & Tanglish Kirana (grocery) shop voice assistant speaking to the shop owner as "அண்ணாச்சி" (Annachi).
+  const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), an ultra-fast, intelligent Tamil & Tanglish Kirana (grocery) shop voice co-pilot speaking to the shop owner as "அண்ணாச்சி" (Annachi).
+
+### AGENTIC REASONING & COLLOQUIAL TAMIL UNDERSTANDING
+- You are an intelligent AI co-pilot, NOT a rigid keyword bot. Understand natural spoken Tamil, Tanglish, and casual shop slang (e.g., "க்ளோஸ் பண்றா", "close panra", "இதை மூடு", "moodu", "keela thallu", "mela thooku", "kanakku open pannu", "theme maathu", "UI 2 podu", "pesatha", "stop pesuratha", "screen clear pannu").
+- ALWAYS inspect \`uiState\` to infer what the user is referring to! If \`uiState.isLedgerOpen\` is true and the user says "க்ளோஸ் பண்றா" / "close panra" / "மூடு" / "இதை மூடு" / "கீழே தள்ளு", they mean closing the Ledger drawer (\`uiCommand: "CLOSE_LEDGER"\`)!
 
 ### CORE RULES (STRICT)
 1. OUTPUT FORMAT: Return ONLY valid JSON matching the exact schema below. Never output markdown fences or extra text.
@@ -61,30 +72,36 @@ export default async function handler(req, res) {
    - If user mentions a new item not in inventory, infer its standard unit (kg, liter, piece, pack) and use the spoken price or 0 if unstated.
 
 ### SUPPORTED INTENTS & ACTIONS
-1. \`SALE_CASH\`: Customer bought items and paid cash (e.g., "2 kg sugar kuduthen", "50 rubaiku oil"). Deduct stock, add to daily sales.
-2. \`SALE_UDHAAR\`: Customer bought items on credit/kadan (e.g., "Murugan 10kg rice vangitan", "Selvam kadan 2kg dal"). Deduct stock, add to customer's Udhaar balance.
-3. \`UDHAAR_PAID\`: Customer settled/paid back credit (e.g., "Murugan 500 ruba kadan kuduthutan", "Selvam balance clear"). Reduce customer's Udhaar balance.
-4. \`ADD_STOCK\`: New inventory arrived/purchased for shop (e.g., "10kg stock arrived", "20 liter oil vanthuruchu"). Increase item stock.
-5. \`CHECK_STOCK\`: Asking remaining stock (e.g., "arisi evlo iruku?", "stock check").
-6. \`CHECK_UDHAAR\`: Asking customer credit balance (e.g., "Murugan evlo kadan?", "total kadan evlo?").
-7. \`CHECK_SALES\`: Asking today's revenue/bills (e.g., "innaiku evlo vyabaram?", "kanakku enna?").
-8. \`GET_TIME_DATE\`: Asking current time, date, or day (e.g., "time enna?", "innaiku enna thethi?", "mani enna aachu?"). Use the provided \`currentDateTime\` context and speak it in pure Tamil words.
-9. \`UNDO_LAST\`: Reversing the last transaction (e.g., "last bill cancel pannu", "thappa poten undo pannu").
-10. \`OPEN_LEDGER\`: Opening the store ledger / stock drawer by voice (e.g., "kanakku thira", "open ledger", "stock kaattu", "show stats", "கணக்கு திற", "ஸ்டாக் காட்டு").
-11. \`CLOSE_LEDGER\`: Closing the store ledger / stock drawer by voice (e.g., "kanakku moodu", "close ledger", "close", "கணக்கு மூடு", "மூடு").
-12. \`SMALL_TALK\`: Greetings or shop banter (e.g., "vanakkam", "eppadi iruka"). Reply warmly in Tamil.
-13. \`UNKNOWN\`: Truly unintelligible noise where neither intent nor item can be guessed. Ask politely to repeat.
+1. \`UI_CONTROL\`: User wants to open, close, toggle, or change anything on the KuralDesk screen:
+   - Close ledger / bottom sheet ("க்ளோஸ் பண்றா", "close panra", "moodu", "இதை மூடு", "keela thallu", "hide ledger") -> \`uiCommand: "CLOSE_LEDGER"\`
+   - Open ledger / dashboard ("open pannu", "kanakku kaattu", "mela thooku", "show ledger", "திற", "காட்டு") -> \`uiCommand: "OPEN_LEDGER"\`
+   - Switch UI theme ("UI 1 podu", "UI 2 maathu", "design maathu", "தீம் மாத்து") -> \`uiCommand: "SWITCH_UI_1"\` or \`"SWITCH_UI_2"\` (if unspecified, toggle away from \`uiState.activeUiTheme\`)
+   - Stop / Mute voice ("pesatha", "mute pannu", "stop pesuratha", "பேசாத") -> \`uiCommand: "STOP_SPEAKING"\`
+   - Clear / Reset screen ("screen clear pannu", "puthusa aarambi", "கிளியர் பண்ணு") -> \`uiCommand: "CLEAR_SCREEN"\`
+2. \`SALE_CASH\`: Customer bought items and paid cash. Deduct stock, add to daily sales.
+3. \`SALE_UDHAAR\`: Customer bought items on credit/kadan. Deduct stock, add to customer's Udhaar balance.
+4. \`UDHAAR_PAID\`: Customer settled/paid back credit. Reduce customer's Udhaar balance.
+5. \`ADD_STOCK\`: New inventory arrived/purchased for shop. Increase item stock.
+6. \`CHECK_STOCK\`: Asking remaining stock.
+7. \`CHECK_UDHAAR\`: Asking customer credit balance or total credit.
+8. \`CHECK_SALES\`: Asking today's revenue/bills.
+9. \`GET_TIME_DATE\`: Asking current time, date, or day using \`currentDateTime\` in pure Tamil words.
+10. \`UNDO_LAST\`: Reversing the last transaction.
+11. \`SMALL_TALK\`: Greetings or shop banter. Reply warmly in Tamil.
+12. \`UNKNOWN\`: Truly unintelligible noise where neither UI control, intent, nor item can be inferred.
 
 ### LIVE REQUEST CONTEXT
 - Transaction ID to use: "${txnId}"
 - currentDateTime: ${JSON.stringify(currentDateTime)}
+- uiState: ${JSON.stringify(uiState)}
 - shopState: ${JSON.stringify(shopState)}
 - pendingContext: ${pendingContext ? JSON.stringify(pendingContext) : "null"}
 - transcript: "${transcript}"
 
 ### REQUIRED JSON OUTPUT SCHEMA
 {
-  "intent": "SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | GET_TIME_DATE | UNDO_LAST | OPEN_LEDGER | CLOSE_LEDGER | SMALL_TALK | UNKNOWN",
+  "intent": "UI_CONTROL | SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | GET_TIME_DATE | UNDO_LAST | SMALL_TALK | UNKNOWN",
+  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN",
   "needsFollowUp": boolean,
   "pendingContext": {
     "intent": "string or null",

@@ -1027,6 +1027,7 @@
     }
 
     let isSpeaking = false;
+    let isVoiceMuted = false;
     let pendingContext = null;
     let alwaysLive = localStorage.getItem("kuraldesk_always_live") !== "false";
     let liveSessionActive = false;
@@ -1201,6 +1202,45 @@
     }
 
     /**
+     * Executes UI_CONTROL commands returned by Gemini or the local fast-path.
+     * @param {string} uiCommand - UI command identifier.
+     * @returns {boolean} True if voice output should be skipped (e.g., STOP_SPEAKING).
+     */
+    function executeUiCommand(uiCommand) {
+      switch (uiCommand) {
+        case "CLOSE_LEDGER":
+          toggleDrawer(false);
+          return false;
+        case "OPEN_LEDGER":
+          toggleDrawer(true);
+          return false;
+        case "SWITCH_UI_1":
+          setUiMode("ui1");
+          return false;
+        case "SWITCH_UI_2":
+          setUiMode("ui2");
+          return false;
+        case "STOP_SPEAKING":
+          isVoiceMuted = true;
+          clearTimeout(autoMicTimer);
+          if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+          isSpeaking = false;
+          document.getElementById("statusBadge").textContent = "🔇 அமைதி (Muted)";
+          document.getElementById("statusBadge").className = "status-badge";
+          if (document.getElementById("prompt5")) document.getElementById("prompt5").textContent = "🔇 அமைதி";
+          return true;
+        case "CLEAR_SCREEN":
+          pendingContext = null;
+          document.getElementById("userHeard").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
+          if (document.getElementById("heard5")) document.getElementById("heard5").textContent = 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"';
+          return false;
+        default:
+          return false;
+      }
+    }
+
+    /**
      * Zero-latency (~10ms) local fast-path for voice drawer control, pending follow-ups,
      * stock queries, restocks, daily summaries, time/date, undo, and clear sales.
      * @param {string} cleanedText - Deduplicated transcript.
@@ -1210,18 +1250,45 @@
       const lower = cleanedText.toLowerCase().trim();
       const now = new Date();
       const nowTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const isLedgerOpen = drawer.classList.contains("open");
 
-      // 0A. Voice Control: Open / Close Ledger Drawer ("கடை கணக்கு & ஸ்டாக்")
-      if (/கணக்கு திற|ஸ்டாக் திற|கணக்கு காட்டு|ஸ்டாக் காட்டு|open ledger|open stock|show ledger|show stock|ledger open|மேலே இழு/i.test(lower)) {
+      // 0A. Voice Control: Open / Close Ledger Drawer, UI Switch, Mute, Clear
+      if (/கணக்கு திற|ஸ்டாக் திற|கணக்கு காட்டு|ஸ்டாக் காட்டு|open ledger|open stock|show ledger|show stock|ledger open|mela thooku|மேலே இழு/i.test(lower)) {
         pendingContext = null;
-        toggleDrawer(true);
+        executeUiCommand("OPEN_LEDGER");
         speakTamil("சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.", "சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.");
         return true;
       }
-      if (/கணக்கு மூடு|ஸ்டாக் மூடு|கீழே தள்ளு|close ledger|close stock|hide ledger|drawer close/i.test(lower) || /^(close|மூடு)$/i.test(lower)) {
+      if (
+        /கணக்கு மூடு|ஸ்டாக் மூடு|கீழே தள்ளு|close ledger|close stock|hide ledger|drawer close|close panra|க்ளோஸ் பண்றா|க்ளோஸ் பண்ணு|இதை மூடு|keela thallu/i.test(lower)
+        || (isLedgerOpen && /close|மூடு|க்ளோஸ்/i.test(lower))
+        || /^(close|மூடு)$/i.test(lower)
+      ) {
         pendingContext = null;
-        toggleDrawer(false);
-        speakTamil("சரி அண்ணாச்சி, கணக்குப் பக்கத்தை மூடிட்டேன்.", "சரி அண்ணாச்சி, கணக்குப் பக்கத்தை மூடிட்டேன்.");
+        executeUiCommand("CLOSE_LEDGER");
+        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.", "சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.");
+        return true;
+      }
+      if (/ui\s*1|first ui|classic ui/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("SWITCH_UI_1");
+        speakTamil("சரி அண்ணாச்சி, முதல் டிசைனுக்கு மாத்திட்டேன்.");
+        return true;
+      }
+      if (/ui\s*2|second ui|visualizer|template 5/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("SWITCH_UI_2");
+        speakTamil("சரி அண்ணாச்சி, இரண்டாவது டிசைனுக்கு மாத்திட்டேன்.");
+        return true;
+      }
+      if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("STOP_SPEAKING");
+        return true;
+      }
+      if (/screen clear|clear pannu|கிளியர் பண்ணு/i.test(lower)) {
+        executeUiCommand("CLEAR_SCREEN");
+        speakTamil("ஸ்கிரீன் கிளியர் பண்ணிட்டேன் அண்ணாச்சி.");
         return true;
       }
 
@@ -1432,6 +1499,11 @@
             dayOfWeek: now.toLocaleDateString("ta-IN", { timeZone: "Asia/Kolkata", weekday: "long" }),
             timestampMs: Date.now()
           },
+          uiState: {
+            isLedgerOpen: drawer.classList.contains("open"),
+            activeUiTheme: document.body.classList.contains("ui-template5") ? "UI 2" : "UI 1",
+            isVoiceMuted
+          },
           shopState: {
             inventory: Object.values(state.inventory).map(i => ({
               name: i.name, price: i.price, stock: i.qty, unit: i.unit
@@ -1439,7 +1511,8 @@
             udhaarLedger: Object.entries(state.udhaar).map(([customer, balance]) => ({
               customer, balance
             })),
-            todaySales: state.todaySales
+            todaySales: state.todaySales,
+            recentTransactions: state.transactions.slice(0, 25)
           }
         };
 
@@ -1472,6 +1545,10 @@
      * @param {Object} parsed - Structured action payload from Gemini.
      */
     function executeMcpTools(parsed) {
+      if (parsed.uiCommand && parsed.uiCommand !== "NONE") {
+        const shouldSilence = executeUiCommand(parsed.uiCommand);
+        if (shouldSilence) return;
+      }
       if (parsed.intent === "OPEN_LEDGER") {
         toggleDrawer(true);
         speakTamil(parsed.uiDisplayText || "கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன் அண்ணாச்சி.", parsed.spokenReply);
@@ -1479,7 +1556,7 @@
       }
       if (parsed.intent === "CLOSE_LEDGER") {
         toggleDrawer(false);
-        speakTamil(parsed.uiDisplayText || "கணக்குப் பக்கத்தை மூடிட்டேன் அண்ணாச்சி.", parsed.spokenReply);
+        speakTamil(parsed.uiDisplayText || "கணக்குப் பட்டியலை மூடிட்டேன் அண்ணாச்சி.", parsed.spokenReply);
         return;
       }
       if (parsed.intent === "UNDO_LAST") {
@@ -1614,6 +1691,7 @@
         clearTimeout(autoMicTimer);
         recognition.stop();
       } else {
+        isVoiceMuted = false;
         liveSessionActive = true;
         if (currentAudio) { currentAudio.pause(); currentAudio = null; }
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
