@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
+    /* ==========================================================================
+       KuralDesk AI — Design System Tokens (Warm Saffron/Gold & Obsidian Dark)
+       ========================================================================== */
     :root {
       --bg: #090d16;
       --surface: #111827;
@@ -485,12 +488,13 @@
       <div class="ai-reply" id="aiReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
     </div>
 
-    <!-- One-tap Tamil & Tanglish Slang Demo Chips -->
-    <div class="quick-chips">
+    <!-- Quick-Action Tamil & Tanglish Demo Commands -->
+    <div class="quick-chips" role="group" aria-label="Sample Voice Commands">
       <button class="chip" onclick="processCommand('பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?')">📦 பொன்னி அரிசி ஸ்டாக்?</button>
       <button class="chip" onclick="processCommand('முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு, ஒரு கட்டு கீரை கடன் எழுது')">🧾 முருகன் கடன் பில்</button>
       <button class="chip" onclick="processCommand('20 கிலோ சர்க்கரை ஸ்டாக் வந்துருக்கு கிலோ 42 ரூபாய்')">➕ 20kg சர்க்கரை வரவு</button>
       <button class="chip" onclick="processCommand('இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?')">📊 இன்னைக்கு கணக்கு</button>
+      <button class="chip" onclick="processCommand('2 kg Ponni rice, arai kilo toor dal cash bill')">🗣️ Tanglish Cash Bill</button>
     </div>
   </main>
 
@@ -550,6 +554,10 @@
   </div>
 
   <script>
+    /**
+     * Initial Kirana Store Ledger State.
+     * Persisted in localStorage so inventory and udhaar survive page reloads.
+     */
     const defaultState = {
       inventory: {
         ponni_rice: { name: "பொன்னி அரிசி", qty: 50, unit: "கிலோ", price: 50, low: 10 },
@@ -572,6 +580,9 @@
     let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
     let geminiKey = localStorage.getItem("kuraldesk_gemini_key") || "";
 
+    /**
+     * Updates the header badge and settings modal to reflect whether a Gemini API key is configured.
+     */
     function updateKeyStatusUI() {
       const badge = document.getElementById("keyStatusBadge");
       const notice = document.getElementById("modalKeyNotice");
@@ -586,11 +597,17 @@
       }
     }
 
+    /**
+     * Persists the store state to localStorage and refreshes the swipe-up ledger UI.
+     */
     function saveState() {
       localStorage.setItem("kuraldesk_db_v1", JSON.stringify(state));
       renderLedger();
     }
 
+    /**
+     * Renders KPI totals, live inventory rows, udhaar balances, and recent transactions.
+     */
     function renderLedger() {
       document.getElementById("kpiSales").textContent = `₹${state.todaySales}`;
       const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
@@ -625,6 +642,10 @@
       `).join("");
     }
 
+    /**
+     * Displays the Tamil response in the dialogue card and speaks it aloud via ta-IN TTS.
+     * @param {string} text - Colloquial Tamil response for the shopkeeper.
+     */
     function speakTamil(text) {
       document.getElementById("aiReply").textContent = text;
       const badge = document.getElementById("statusBadge");
@@ -646,6 +667,11 @@
       window.speechSynthesis.speak(utter);
     }
 
+    /**
+     * Routes a spoken Tamil/Tanglish command to Gemini 2.5 Flash (when keyed)
+     * or falls back to the deterministic Offline Tamil Slang MCP Engine.
+     * @param {string} spokenText - Raw transcript from Web Speech API or demo chip.
+     */
     async function processCommand(spokenText) {
       document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${spokenText}"`;
       document.getElementById("statusBadge").textContent = "⚡ கணக்கு போடுகிறது...";
@@ -780,6 +806,10 @@ Return ONLY valid JSON:
       }
     }
 
+    /**
+     * Applies structured MCP-style JSON mutations returned by Gemini 2.5 Flash to the store state.
+     * @param {Object} parsed - Structured action payload from Gemini.
+     */
     function executeMcpTools(parsed) {
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       if (Array.isArray(parsed.updates)) {
