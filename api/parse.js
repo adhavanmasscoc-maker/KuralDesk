@@ -23,9 +23,10 @@ Current Store DB: ${JSON.stringify(state)}
 Shopkeeper said: "${spokenText}"
 
 Normalize Tamil/Tanglish local units: "அரை கிலோ" / "arai kilo" = 0.5, "கால் கிலோ" / "kaal kilo" = 0.25, "முக்கால் கிலோ" / "mukaal kilo" = 0.75, "கட்டு" / "kattu" = 1.
+If the input is unclear, background noise, or does not match any store item or shop command, set "action": "UNKNOWN", "updates": [], "sale_amount": 0, "tx_summary": "", and politely ask Annachi to repeat clearly in Tamil.
 Return ONLY valid JSON:
 {
-  "action": "SALE" | "RESTOCK" | "STOCK_QUERY" | "STATS_QUERY",
+  "action": "SALE" | "RESTOCK" | "STOCK_QUERY" | "STATS_QUERY" | "UNKNOWN",
   "updates": [
     { "key": "ponni_rice|toor_dal|sugar|keerai|oil", "qty_delta": number, "new_price": number|null }
   ],

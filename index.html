@@ -679,43 +679,68 @@
       `).join("");
     }
 
+    let currentAudio = null;
+
     /**
-     * Displays the Tamil response and speaks it aloud using the best available ta-IN voice.
-     * Explicitly selects a Tamil voice object to prevent silent or English-accented fallback.
+     * Displays the Tamil response and speaks it aloud.
+     * Uses native ta-IN speechSynthesis when available; otherwise streams /api/tts MP3
+     * so Tamil speech works reliably on Windows/Linux desktops without Tamil OS voice packs.
      * @param {string} text - Colloquial Tamil Unicode response for the shopkeeper.
      */
     function speakTamil(text) {
       lastTamilReply = text;
       document.getElementById("aiReply").textContent = text;
       const badge = document.getElementById("statusBadge");
-      if (!("speechSynthesis" in window)) return;
 
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.resume();
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
 
-      const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+      const voices = ("speechSynthesis" in window)
+        ? (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices())
+        : [];
       const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
                       || voices.find(v => /tamil/i.test(v.name));
 
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "ta-IN";
-      if (tamilVoice) utter.voice = tamilVoice;
-      utter.rate = 0.96;
-      utter.pitch = 1.0;
+      if (tamilVoice && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
 
-      utter.onstart = () => {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "ta-IN";
+        utter.voice = tamilVoice;
+        utter.rate = 0.96;
+
+        utter.onstart = () => {
+          badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
+          badge.className = "status-badge speaking";
+        };
+        utter.onend = utter.onerror = () => {
+          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
+          badge.className = "status-badge";
+        };
+        window.speechSynthesis.speak(utter);
+        return;
+      }
+
+      // Cloud / Serverless Tamil MP3 fallback for desktop browsers lacking ta-IN voices
+      try {
+        currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(text)}`);
         badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
         badge.className = "status-badge speaking";
-      };
-      utter.onend = () => {
+        currentAudio.onended = currentAudio.onerror = () => {
+          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
+          badge.className = "status-badge";
+        };
+        currentAudio.play().catch(() => {
+          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
+          badge.className = "status-badge";
+        });
+      } catch {
         badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
         badge.className = "status-badge";
-      };
-      utter.onerror = () => {
-        badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
-        badge.className = "status-badge";
-      };
-      window.speechSynthesis.speak(utter);
+      }
     }
 
     /**
@@ -818,9 +843,8 @@
         summaryParts.push(`${q} கட்டு கீரை`);
       }
       if (billTotal === 0) {
-        state.inventory.ponni_rice.qty = Math.max(0, state.inventory.ponni_rice.qty - 1);
-        billTotal = state.inventory.ponni_rice.price;
-        summaryParts.push("1 கிலோ பொன்னி அரிசி");
+        speakTamil(`மன்னிக்கவும் அண்ணாச்சி, "${spokenText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`);
+        return;
       }
 
       const isUdhaar = lower.includes("கடன்") || lower.includes("உதார்") || lower.includes("udhaar") || lower.includes("முருகன்") || lower.includes("murugan") || lower.includes("செல்வம்");
