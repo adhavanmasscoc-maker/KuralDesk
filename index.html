@@ -474,6 +474,193 @@
       font-weight: 700;
       cursor: pointer;
     }
+
+    /* ==========================================================================
+       UI Switcher Pill & Secondary UI (Template 5 — Live Radial Visualizer)
+       ========================================================================== */
+    .ui-switch {
+      display: flex;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+
+    .ui-switch button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .ui-switch button.active {
+      background: linear-gradient(135deg, #FBBF24, #D97706);
+      color: #1A0F00;
+    }
+
+    body.ui-template5 {
+      background: radial-gradient(circle at 50% 80%, #1C1408 0%, #0A0A0A 72%);
+      color: #FFF7ED;
+    }
+
+    body.ui-template5 #ui1Main {
+      display: none;
+    }
+
+    #ui2Main {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 20px 76px;
+      text-align: center;
+    }
+
+    body.ui-template5 #ui2Main {
+      display: flex;
+    }
+
+    .t5-kicker {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 2.4px;
+      color: #A8957E;
+      text-transform: uppercase;
+    }
+
+    .t5-middle {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      max-width: 440px;
+      width: 100%;
+    }
+
+    #heard5 {
+      font-size: 0.85rem;
+      color: #A8957E;
+      font-style: italic;
+      min-height: 20px;
+    }
+
+    #reply5 {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.45;
+      color: #FFF7ED;
+      text-align: center;
+    }
+
+    .t5-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .t5-chip {
+      background: #1A130D;
+      border: 1px solid #3A2A1A;
+      color: #FFF7ED;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease;
+    }
+
+    .t5-chip:active {
+      transform: scale(0.95);
+      border-color: #FBBF24;
+    }
+
+    #prompt5 {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #A8957E;
+    }
+
+    .t5-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .t5-viz-box {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      display: grid;
+      place-items: center;
+    }
+
+    #viz5 {
+      position: absolute;
+      inset: 0;
+      width: 240px;
+      height: 240px;
+      pointer-events: none;
+    }
+
+    #mic5 {
+      position: relative;
+      z-index: 2;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(145deg, #FBBF24, #D97706);
+      color: #1A0F00;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(245, 158, 11, 0.35);
+      transition: transform 0.16s ease, background 0.2s ease;
+    }
+
+    #mic5:active {
+      transform: scale(0.94);
+    }
+
+    #mic5.listening {
+      background: linear-gradient(145deg, #f87171, #dc2626);
+      color: #fff;
+      box-shadow: 0 12px 36px rgba(239, 68, 68, 0.48);
+    }
+
+    .t5-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+    }
+
+    .t5-dock-btn {
+      background: #1A130D;
+      border: 1px solid #3A2A1A;
+      color: #FFF7ED;
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      font-size: 1.15rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -483,16 +670,21 @@
       <div class="brand-mark">கு</div>
       <div>
         <h1>KuralDesk AI</h1>
-        <span>அண்ணாச்சி கடை உதவியாளர்</span>
+        <span id="brandSub">அண்ணாச்சி கடை உதவியாளர்</span>
       </div>
     </div>
     <div class="header-actions">
+      <div class="ui-switch" role="group" aria-label="Switch UI Layout">
+        <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
+        <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
+      </div>
       <div class="key-status" id="keyStatusBadge">Key Not Set • Offline Tamil</div>
       <button class="icon-btn" id="settingsBtn" title="Gemini API Settings">⚙️</button>
     </div>
   </header>
 
-  <main>
+  <!-- Primary UI (UI 1 — Classic Giant Mic Orb) -->
+  <main id="ui1Main">
     <div class="status-badge" id="statusBadge">தயார் — பட்டனை அழுத்தி பேசுங்க</div>
 
     <div class="mic-wrapper" id="micWrapper">
@@ -524,6 +716,38 @@
     </div>
   </main>
 
+  <!-- Secondary UI (UI 2 / Template 5 — Middle Reply + Bottom 64-Bar Radial Visualizer) -->
+  <main id="ui2Main">
+    <div class="t5-kicker">KURALDESK · LIVE</div>
+
+    <div class="t5-middle">
+      <div id="heard5">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+      <div id="reply5">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
+
+      <div class="t5-chips" role="group" aria-label="Quick Tamil Actions">
+        <button class="t5-chip" onclick="processCommand('பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?')">ஸ்டாக்</button>
+        <button class="t5-chip" onclick="processCommand('முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு, ஒரு கட்டு கீரை கடன் எழுது')">கடன்</button>
+        <button class="t5-chip" onclick="processCommand('இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?')">கணக்கு</button>
+        <button class="t5-chip" onclick="speakTamil(lastTamilReply)">🔊 கேட்க</button>
+      </div>
+
+      <div id="prompt5">மைக்கை தட்டுங்க</div>
+    </div>
+
+    <div class="t5-bottom">
+      <div class="t5-viz-box">
+        <canvas id="viz5" width="600" height="600"></canvas>
+        <button id="mic5" aria-label="Tap to Speak">பேசு</button>
+      </div>
+
+      <div class="t5-dock">
+        <button class="t5-dock-btn" onclick="openLedgerSection('stockSection')" title="இருப்பு (Stock)">📦</button>
+        <button class="t5-dock-btn" onclick="openLedgerSection('udhaarSection')" title="கடன் (Udhaar)">📒</button>
+        <button class="t5-dock-btn" onclick="openLedgerSection()" title="கணக்கு (Stats)">📊</button>
+      </div>
+    </div>
+  </main>
+
   <!-- Swipe-Up Statistical Bento Drawer -->
   <section class="drawer" id="drawer">
     <div class="drawer-handle-area" id="drawerHandle">
@@ -547,12 +771,12 @@
         </div>
       </div>
 
-      <div>
+      <div id="stockSection">
         <div class="section-title"><span>📦 இருப்பு (Live Stock)</span><span>விலை / அளவு</span></div>
         <div class="list-box" id="stockList"></div>
       </div>
 
-      <div>
+      <div id="udhaarSection">
         <div class="section-title"><span>📒 கடன் விவரம் (Udhaar)</span><span>பாக்கி</span></div>
         <div class="list-box" id="udhaarList"></div>
       </div>
@@ -763,8 +987,11 @@
     function speakTamil(text) {
       lastTamilReply = text;
       document.getElementById("aiReply").textContent = text;
+      const reply5 = document.getElementById("reply5");
+      if (reply5) reply5.textContent = text;
       const tamilSpokenText = sanitizeTextForTamilTTS(text);
       const badge = document.getElementById("statusBadge");
+      const prompt5 = document.getElementById("prompt5");
 
       if (currentAudio) {
         currentAudio.pause();
@@ -777,6 +1004,12 @@
       const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"))
                       || voices.find(v => /tamil/i.test(v.name));
 
+      const setSpeakingState = (speaking) => {
+        badge.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "தயார் — பட்டனை அழுத்தி பேசுங்க";
+        badge.className = speaking ? "status-badge speaking" : "status-badge";
+        if (prompt5) prompt5.textContent = speaking ? "🔊 AI தமிழில் பேசுகிறது..." : "மைக்கை தட்டுங்க";
+      };
+
       if (tamilVoice && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
@@ -786,14 +1019,8 @@
         utter.voice = tamilVoice;
         utter.rate = 0.96;
 
-        utter.onstart = () => {
-          badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
-          badge.className = "status-badge speaking";
-        };
-        utter.onend = utter.onerror = () => {
-          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
-          badge.className = "status-badge";
-        };
+        utter.onstart = () => setSpeakingState(true);
+        utter.onend = utter.onerror = () => setSpeakingState(false);
         window.speechSynthesis.speak(utter);
         return;
       }
@@ -801,19 +1028,11 @@
       // Cloud / Serverless Tamil MP3 fallback for desktop browsers lacking ta-IN voices
       try {
         currentAudio = new Audio(`/api/tts?text=${encodeURIComponent(tamilSpokenText)}`);
-        badge.textContent = "🔊 AI தமிழில் பேசுகிறது...";
-        badge.className = "status-badge speaking";
-        currentAudio.onended = currentAudio.onerror = () => {
-          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
-          badge.className = "status-badge";
-        };
-        currentAudio.play().catch(() => {
-          badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
-          badge.className = "status-badge";
-        });
+        setSpeakingState(true);
+        currentAudio.onended = currentAudio.onerror = () => setSpeakingState(false);
+        currentAudio.play().catch(() => setSpeakingState(false));
       } catch {
-        badge.textContent = "தயார் — பட்டனை அழுத்தி பேசுங்க";
-        badge.className = "status-badge";
+        setSpeakingState(false);
       }
     }
 
@@ -824,7 +1043,11 @@
      */
     async function processCommand(spokenText) {
       document.getElementById("userHeard").textContent = `நீங்கள் சொன்னது: "${spokenText}"`;
+      const heard5 = document.getElementById("heard5");
+      if (heard5) heard5.textContent = `"${spokenText}"`;
       document.getElementById("statusBadge").textContent = "⚡ கணக்கு போடுகிறது...";
+      const prompt5 = document.getElementById("prompt5");
+      if (prompt5) prompt5.textContent = "⚡ கணக்கு போடுகிறது...";
 
       try {
         const headers = { "Content-Type": "application/json" };
@@ -987,11 +1210,22 @@
         const badge = document.getElementById("statusBadge");
         badge.textContent = "🎙️ பேசுங்க அண்ணாச்சி...";
         badge.className = "status-badge listening";
+
+        const mic5 = document.getElementById("mic5");
+        const prompt5 = document.getElementById("prompt5");
+        if (mic5) {
+          mic5.classList.add("listening");
+          mic5.textContent = "கேட்கிறேன்";
+        }
+        if (prompt5) prompt5.textContent = "🎙️ பேசுங்க அண்ணாச்சி...";
+        startVisualizer5();
       };
 
       recognition.onresult = (event) => {
         const transcript = Array.from(event.results).map(r => r[0].transcript).join("");
         document.getElementById("userHeard").textContent = `"${transcript}"`;
+        const heard5 = document.getElementById("heard5");
+        if (heard5) heard5.textContent = `"${transcript}"`;
         if (event.results[0].isFinal) processCommand(transcript);
       };
 
@@ -1003,18 +1237,156 @@
       isListening = false;
       document.getElementById("micWrapper").classList.remove("listening");
       document.getElementById("micLabel").textContent = "பேசுங்க";
+      const mic5 = document.getElementById("mic5");
+      const prompt5 = document.getElementById("prompt5");
+      if (mic5) {
+        mic5.classList.remove("listening");
+        mic5.textContent = "பேசு";
+      }
+      if (prompt5) prompt5.textContent = "மைக்கை தட்டுங்க";
+      stopVisualizer5();
     }
 
-    document.getElementById("micBtn").addEventListener("click", () => {
+    function toggleMic() {
       if (!recognition) {
         speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள பட்டன்களை அழுத்திப் பாருங்க.");
         return;
       }
       if (isListening) recognition.stop();
       else recognition.start();
-    });
+    }
 
+    document.getElementById("micBtn").addEventListener("click", toggleMic);
+    document.getElementById("mic5").addEventListener("click", toggleMic);
     document.getElementById("replayBtn").addEventListener("click", () => speakTamil(lastTamilReply));
+
+    /**
+     * Secondary UI (Template 5) 64-Bar Radial Audio Visualizer using AnalyserNode.
+     */
+    const vizCanvas = document.getElementById("viz5");
+    const vizCtx = vizCanvas ? vizCanvas.getContext("2d") : null;
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let vizRaf = null;
+    let vizPhase = 0;
+
+    function drawVizFrame() {
+      if (!vizCtx) return;
+      const w = vizCanvas.width;
+      const h = vizCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const baseRadius = 152;
+      const bars = 64;
+
+      vizCtx.clearRect(0, 0, w, h);
+
+      // Idle ring
+      vizCtx.beginPath();
+      vizCtx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+      vizCtx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+      vizCtx.lineWidth = 3;
+      vizCtx.stroke();
+
+      let freqData = null;
+      if (analyser && isListening) {
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(freqData);
+      }
+
+      vizPhase += 0.08;
+      for (let i = 0; i < bars; i++) {
+        const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+        let val = 0;
+        if (freqData) {
+          val = freqData[i % freqData.length] / 255;
+        } else if (isListening) {
+          val = 0.25 + 0.25 * Math.sin(vizPhase + i * 0.35);
+        } else {
+          val = 0.04 + 0.03 * Math.sin(vizPhase * 0.5 + i * 0.25);
+        }
+
+        const barLen = 8 + val * 96;
+        const x1 = cx + Math.cos(angle) * (baseRadius + 6);
+        const y1 = cy + Math.sin(angle) * (baseRadius + 6);
+        const x2 = cx + Math.cos(angle) * (baseRadius + 6 + barLen);
+        const y2 = cy + Math.sin(angle) * (baseRadius + 6 + barLen);
+
+        const hue = 35 - (i / bars) * 25;
+        const light = 55 + val * 15;
+        vizCtx.beginPath();
+        vizCtx.moveTo(x1, y1);
+        vizCtx.lineTo(x2, y2);
+        vizCtx.strokeStyle = `hsl(${hue}, 95%, ${light}%)`;
+        vizCtx.lineWidth = 5;
+        vizCtx.lineCap = "round";
+        vizCtx.stroke();
+      }
+
+      if (isListening || document.body.classList.contains("ui-template5")) {
+        vizRaf = requestAnimationFrame(drawVizFrame);
+      }
+    }
+
+    async function startVisualizer5() {
+      try {
+        if (!micStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(micStream);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 128;
+          source.connect(analyser);
+        }
+      } catch {
+        // Gracefully fall back to synthetic listening wave if mic stream is exclusive
+      }
+      if (!vizRaf) vizRaf = requestAnimationFrame(drawVizFrame);
+    }
+
+    function stopVisualizer5() {
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+        analyser = null;
+      }
+    }
+
+    /**
+     * Switches between UI 1 (Classic Big Mic Orb) and UI 2 (Template 5 Live Radial Visualizer).
+     * @param {"ui1"|"ui2"} mode - Selected UI layout.
+     */
+    function setUiMode(mode) {
+      const isUi2 = mode === "ui2";
+      document.body.classList.toggle("ui-template5", isUi2);
+      document.getElementById("btnUi1").classList.toggle("active", !isUi2);
+      document.getElementById("btnUi2").classList.toggle("active", isUi2);
+      document.getElementById("brandSub").textContent = isUi2
+        ? "KURALDESK · LIVE"
+        : "அண்ணாச்சி கடை உதவியாளர்";
+      localStorage.setItem("kuraldesk_ui_mode", mode);
+      if (isUi2 && !vizRaf) {
+        vizRaf = requestAnimationFrame(drawVizFrame);
+      } else if (!isUi2 && vizRaf) {
+        cancelAnimationFrame(vizRaf);
+        vizRaf = null;
+      }
+    }
+
+    function openLedgerSection(sectionId) {
+      toggleDrawer(true);
+      if (sectionId) {
+        setTimeout(() => {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
+        }, 250);
+      }
+    }
 
     // Swipe-Up / Swipe-Down Drawer Gesture
     const drawer = document.getElementById("drawer");
@@ -1064,6 +1436,7 @@
 
     updateKeyStatusUI();
     renderLedger();
+    setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
   </script>
 </body>
 </html>
