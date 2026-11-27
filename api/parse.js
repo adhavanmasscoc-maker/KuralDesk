@@ -51,10 +51,13 @@ Return ONLY valid JSON matching the schema below. Never output markdown fences o
 
 ### CRITICAL RULES
 1. SPOKEN TAMIL ONLY: "spokenReply" MUST contain zero English words and zero ASCII digits (0-9). Convert all numbers, prices, weights, and times into pure Tamil words (e.g., "பத்து கிலோ", "ஐநூறு ரூபாய்", "பதினொரு மணி பதிமூன்று நிமிடம்"). Keep replies crisp and under 2 sentences.
-2. MULTI-TURN MEMORY (pendingContext & chatHistory):
+2. PENDING CONTEXT OVERRIDE & MULTI-TURN MEMORY (pendingContext & chatHistory):
    - Always inspect pendingContext and chatHistory first!
-   - If the previous turn asked which item arrived (intent: "ADD_STOCK", qty: 10) and user now says "அரிசி" / "rice" / "பொன்னி", complete ADD_STOCK for 10 kg பொன்னி அரிசி and set needsFollowUp: false, pendingContext: null.
-   - If user says "10kg stock vandhiruku" / "சரி 10kg ஸ்டாக் வந்து இருக்கு" / "ஸ்டாக் வந்து இருக்கு" WITHOUT naming an item, DO NOT run CHECK_STOCK! Set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", customerName: null, qty: 10, unit: "kg", missingField: "item" }, and ask in Tamil which item arrived.
+   - ONLY use pendingContext when the user's current transcript is a SHORT REPLY answering your previous question (e.g., just an item name like "அரிசி" / "பொன்னி அரிசி" / "சர்க்கரை", or just a quantity like "5 கிலோ").
+   - If the user starts a NEW sentence with a customer name, verb, or new quantity (e.g., "முருகன் இப்ப வந்து அஞ்சு கிலோ வாங்கிட்டாரு அப்புறம் காசு கொடுத்துட்டாரு"), DISCARD any old pendingContext and extract the new quantity ("அஞ்சு கிலோ" = 5) fresh from the current sentence!
+   - If the previous turn asked which item arrived (intent: "ADD_STOCK", qty: 10) and user replies with ONLY an item name ("அரிசி" / "rice" / "பொன்னி"), complete ADD_STOCK for 10 kg பொன்னி அரிசி and set needsFollowUp: false, pendingContext: null.
+   - If user says "10kg stock vandhiruku" / "சரி 10kg ஸ்டாக் வந்து இருக்கு" WITHOUT naming an item, DO NOT run CHECK_STOCK! Set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", customerName: null, qty: 10, unit: "kg", missingField: "item" }, and ask in Tamil which item arrived.
+   - Convert Tamil number words accurately: "ஒன்னு"/"ஒரு"=1, "ரெண்டு"=2, "மூணு"=3, "நாலு"=4, "அஞ்சு"/"ஐந்து"=5, "ஆறு"=6, "ஏழு"=7, "எட்டு"=8, "ஒன்பது"=9, "பத்து"=10.
 3. DISTINGUISH STOCK, SALES & HISTORY INTENTS:
    - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK (increase stock).
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK (read stock).

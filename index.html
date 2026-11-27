@@ -693,6 +693,7 @@
     </div>
     <div class="header-actions">
       <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Always Live Mode">🔴 Live</button>
+      <button class="live-pill off" id="muteBtn" onclick="toggleMute()" title="Mute / Unmute Voice" style="padding:5px 8px;">🔊</button>
       <div class="ui-switch" role="group" aria-label="Switch UI Layout">
         <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
         <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
@@ -799,7 +800,10 @@
       </div>
 
       <div>
-        <div class="section-title"><span>🕒 சமீபத்திய பதிவுகள்</span><span>நேரம்</span></div>
+        <div class="section-title">
+          <span>🕒 சமீபத்திய பதிவுகள்</span>
+          <button onclick="exportCsv()" style="background:none;border:1px solid var(--border);color:var(--gold);border-radius:8px;padding:2px 8px;font-size:0.74rem;font-weight:700;cursor:pointer;">📥 CSV</button>
+        </div>
         <div class="list-box" id="txList"></div>
       </div>
 
@@ -902,12 +906,17 @@
 
       const entries = Object.entries(state.udhaar);
       document.getElementById("udhaarList").innerHTML = entries.length
-        ? entries.map(([person, amt]) => `
+        ? entries.map(([person, amt]) => {
+            const msg = encodeURIComponent(`வணக்கம் ${person}, அண்ணாச்சி கடையில ₹${amt} பாக்கி இருக்குங்க. வசதிப்படும் போது கொடுத்துடுங்க.`);
+            return `
             <div class="row">
               <strong>${person}</strong>
-              <span style="color:#fca5a5; font-weight:800;">₹${amt}</span>
-            </div>
-          `).join("")
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="color:#fca5a5; font-weight:800;">₹${amt}</span>
+                <a href="https://wa.me/?text=${msg}" target="_blank" rel="noopener" title="WhatsApp Reminder" style="text-decoration:none;font-size:1rem;">📲</a>
+              </div>
+            </div>`;
+          }).join("")
         : `<div class="row" style="color:var(--muted);">கடன் பாக்கி இல்லை</div>`;
 
       document.getElementById("txList").innerHTML = state.transactions.slice(0, 6).map(tx => `
@@ -995,7 +1004,37 @@
     }
 
     let isSpeaking = false;
-    let isVoiceMuted = false;
+    let isVoiceMuted = localStorage.getItem("kuraldesk_muted") === "true";
+
+    function toggleMute() {
+      isVoiceMuted = !isVoiceMuted;
+      localStorage.setItem("kuraldesk_muted", String(isVoiceMuted));
+      if (isVoiceMuted) {
+        clearTimeout(autoMicTimer);
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        isSpeaking = false;
+      }
+      updateMuteUI();
+    }
+
+    function updateMuteUI() {
+      const btn = document.getElementById("muteBtn");
+      if (!btn) return;
+      btn.textContent = isVoiceMuted ? "🔇" : "🔊";
+      btn.classList.toggle("off", !isVoiceMuted);
+    }
+
+    function exportCsv() {
+      const rows = [["Time", "Description", "Amount"]];
+      state.transactions.forEach(t => rows.push([t.time || "", `"${(t.desc || "").replace(/"/g, '""')}"`, t.amount || 0]));
+      const csv = rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `kuraldesk-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
     let pendingContext = null;
     const chatHistory = [];
     let conversationLog = JSON.parse(localStorage.getItem("kuraldesk_conversations_v1") || "[]");
@@ -1153,6 +1192,11 @@
 
       setSpeakingState(true);
 
+      if (isVoiceMuted) {
+        setSpeakingState(false);
+        return;
+      }
+
       // Primary: Neural Tamil voice via /api/tts with 0ms in-memory Blob cache
       const cachedUrl = await fetchCachedTtsUrl(tamilSpokenText);
       if (cachedUrl) {
@@ -1223,6 +1267,14 @@
       if (segment.includes("அரை") || segment.includes("arai")) return 0.5;
       if (segment.includes("கால்") || segment.includes("kaal")) return 0.25;
       if (segment.includes("முக்கால்") || segment.includes("mukaal")) return 0.75;
+      const wordMap = [
+        [/ஒன்னு|ஒன்று|ஒரு/i, 1], [/ரெண்டு|இரண்டு/i, 2], [/மூணு|மூன்று/i, 3],
+        [/நாலு|நான்கு/i, 4], [/அஞ்சு|ஐந்து/i, 5], [/ஆறு/i, 6],
+        [/ஏழு/i, 7], [/எட்டு/i, 8], [/ஒன்பது/i, 9], [/பத்து/i, 10]
+      ];
+      for (const [re, val] of wordMap) {
+        if (re.test(segment)) return val;
+      }
       const m = segment.match(/(\d+(?:\.\d+)?)/);
       return m ? parseFloat(m[1]) : fallback;
     }
@@ -1248,6 +1300,8 @@
           return false;
         case "STOP_SPEAKING":
           isVoiceMuted = true;
+          localStorage.setItem("kuraldesk_muted", "true");
+          updateMuteUI();
           clearTimeout(autoMicTimer);
           if (currentAudio) { currentAudio.pause(); currentAudio = null; }
           if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -1567,6 +1621,15 @@
         return;
       }
 
+      // Discard stale pendingContext when user starts a brand-new full sentence (e.g. "முருகன் இப்ப வந்து அஞ்சு கிலோ வாங்கிட்டாரு...")
+      if (pendingContext) {
+        const wordCount = cleanedText.split(/\s+/).length;
+        const startsNewIntent = wordCount >= 3 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower);
+        if (startsNewIntent) {
+          pendingContext = null;
+        }
+      }
+
       // Primary NLP: router.js via /api/parse (Groq default, switchable to Gemini)
       try {
         const now = new Date();
@@ -1656,17 +1719,23 @@
       const db = parsed.dbRecord;
       const nowTime = db?.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const hasMutation = db && db.type && db.type !== "NONE";
+      const lowAlerts = [];
 
       if (hasMutation) {
         pushUndoSnapshot();
 
-        // Apply stockDelta by canonical Tamil item name or alias
+        // Apply stockDelta by canonical Tamil item name or alias + track newly low-stock items
         if (Array.isArray(db.stockDelta)) {
           db.stockDelta.forEach(s => {
             const key = matchItemAlias(s.itemName || "")
                      || Object.keys(state.inventory).find(k => state.inventory[k].name === s.itemName);
             if (key && state.inventory[key]) {
-              state.inventory[key].qty = Math.max(0, +(state.inventory[key].qty + (s.change || 0)).toFixed(2));
+              const item = state.inventory[key];
+              const wasLow = item.qty <= item.low;
+              item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
+              if (!wasLow && item.qty <= item.low && (s.change || 0) < 0) {
+                lowAlerts.push(item.name);
+              }
             }
           });
         }
@@ -1701,8 +1770,9 @@
         saveState();
       }
 
-      const displayText = parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || "சரி அண்ணாச்சி.";
-      const spokenText = parsed.spokenReply || parsed.tamil_reply || displayText;
+      const lowSuffix = lowAlerts.length ? ` கவனம் அண்ணாச்சி, ${lowAlerts.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
+      const displayText = (parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || "சரி அண்ணாச்சி.") + lowSuffix;
+      const spokenText = (parsed.spokenReply || parsed.tamil_reply || displayText) + lowSuffix;
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
@@ -1823,10 +1893,10 @@
         }
         recognition.stop();
       } else {
-        isVoiceMuted = false;
         liveSessionActive = true;
         isManualStop = false;
         fullTranscriptBuffer = "";
+        clearTimeout(autoMicTimer);
         if (currentAudio) { currentAudio.pause(); currentAudio = null; }
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         isSpeaking = false;
@@ -1988,6 +2058,7 @@
     });
 
     updateAlwaysLiveUI();
+    updateMuteUI();
     renderLedger();
     renderConversations();
     setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
