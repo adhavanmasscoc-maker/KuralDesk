@@ -119,7 +119,7 @@ Return ONLY valid JSON matching the schema below. Never output markdown fences o
   "uiDisplayText": "Clean Tamil text with ₹ and numbers for screen"
 }`;
 
-  const models = ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+  const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
   const errors = [];
 
   for (const model of models) {
