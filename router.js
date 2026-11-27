@@ -8,41 +8,50 @@
 
 export const DEFAULT_PROVIDER = "groq";
 
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
 
 async function callGroq({ systemPrompt, userContext, apiKey }) {
   if (!apiKey) throw new Error("GROQ_KEY_NOT_SET");
 
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: GROQ_MODEL,
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: JSON.stringify(userContext) }
-      ]
-    })
-  });
+  const errors = [];
+  for (const model of GROQ_MODELS) {
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: JSON.stringify(userContext) }
+          ]
+        })
+      });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`GROQ_${response.status}: ${errText}`);
+      if (!response.ok) {
+        errors.push(`${model}:${response.status}`);
+        continue;
+      }
+
+      const data = await response.json();
+      const content = data?.choices?.[0]?.message?.content;
+      return {
+        provider: "groq",
+        model,
+        parsed: JSON.parse(content)
+      };
+    } catch (err) {
+      errors.push(`${model}:${err.message}`);
+    }
   }
 
-  const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content;
-  return {
-    provider: "groq",
-    model: GROQ_MODEL,
-    parsed: JSON.parse(content)
-  };
+  throw new Error(`GROQ_FAILED: ${errors.join(", ")}`);
 }
 
 async function callGemini({ systemPrompt, userContext, apiKey }) {
