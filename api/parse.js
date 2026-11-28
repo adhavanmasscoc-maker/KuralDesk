@@ -107,13 +107,18 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "reset db" -> "RESET_DB".
    - "switch to gemini" / "use gemini" / "ஜெமினி மாத்து" -> "SWITCH_PROVIDER_GEMINI".
    - "switch to groq" / "use groq" / "குரோக் மாத்து" -> "SWITCH_PROVIDER_GROQ".
-6. ITEM ALIASES:
+6. CONVERSATION CONTINUITY, ZERO-QUANTITY GUARDRAIL & MULTI-ACTION SUPPORT:
+   - Always inspect chatHistory and pendingContext before responding!
+   - If the user previously started an incomplete bill/stock/udhaar entry and then greets ("hi", "hello") or asks to continue ("proceed with what I said", "முன்னாடி சொன்னதை தொடரு", "பண்ணு", "மேல சொல்லு"), recover the earlier items, quantities, and customer name from chatHistory and complete or confirm cleanly!
+   - ZERO-QUANTITY GUARDRAIL: NEVER allow qty <= 0 in sales! If an item's inventory is 0 or qty <= 0, set dbRecord.type="NONE", needsFollowUp=true, and ask in Tamil how much stock arrived or clarify the quantity.
+   - MIXED-INTENT / MULTI-ACTION: If Annachi gives two actions in one breath (e.g. "முருகனுக்கு 5 கிலோ அரிசி கடன், அப்புறம் 10 கிலோ சர்க்கரை ஸ்டாக் ஏத்து"), fill BOTH the primary dbRecord AND an optional "actions" array with each action object matching dbRecord's structure!
+7. ITEM ALIASES:
    - "அரிசி", "rice", "ரைஸ்", "பொன்னி", "ponni" -> "பொன்னி அரிசி"
-   - "பருப்பு", "dal", "dhal", "துவரம்", "toor", "paruppu" -> "துவரம் பருப்பு"
+   - "பருப்பு", "dal", "dhal", "துவரம்", "toor", "paruppu", "தூரம்" -> "துவரம் பருப்பு"
    - "சர்க்கரை", "சுகர்", "sugar", "சீனி", "sarkarai" -> "சர்க்கரை"
    - "கீரை", "keerai", "கட்டு" -> "கீரை கட்டு"
    - "எண்ணெய்", "oil", "ஆயில்", "சமையல் எண்ணெய்", "ennai" -> "சமையல் எண்ணெய்"
-7. LOCAL UNITS: "அரை/arai/half" = 0.5, "கால்/kaal/quarter" = 0.25, "முக்கால்/mukaal" = 0.75, "கட்டு/kattu" = 1.
+8. LOCAL UNITS: "அரை/arai/half" = 0.5, "கால்/kaal/quarter" = 0.25, "முக்கால்/mukaal" = 0.75, "கட்டு/kattu" = 1.
 
 ### REQUIRED JSON OUTPUT SCHEMA (put spokenReply and uiDisplayText FIRST)
 {
@@ -143,7 +148,8 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
     "stockDelta": [{ "itemName": "string", "change": number }],
     "udhaarDelta": { "customerName": "string or null", "change": number },
     "rawTranscript": "${transcript}"
-  }
+  },
+  "actions": []
 }`;
 
   const result = await routeAIRequest({

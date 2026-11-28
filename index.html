@@ -373,6 +373,8 @@
     .tag-cash  { background: #16A34A; }
     .tag-gpay  { background: #2563EB; }
     .tag-stock { background: #0D9488; }
+    .hl-qty    { color: var(--green-dark); background: var(--green-soft); padding: 1px 5px; border-radius: 5px; font-weight: 800; font-style: normal; }
+    .hl-item   { color: #1D4ED8; background: #DBEAFE; padding: 1px 5px; border-radius: 5px; font-weight: 800; font-style: normal; }
 
     .tx-amt {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
@@ -2141,10 +2143,106 @@
      * @param {string} text - Lowercase transcript.
      * @returns {string|null} Inventory key or null.
      */
+    /**
+     * Normalized Levenshtein string similarity (0..1) for fuzzy Tamil customer & product snapping.
+     */
+    function levenshteinSimilarity(a, b) {
+      a = String(a || "").trim().toLowerCase();
+      b = String(b || "").trim().toLowerCase();
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return 1 - dp[m][n] / Math.max(m, n);
+    }
+
+    /**
+     * Snaps misheard Tamil grocery names & existing customer names before NLP.
+     */
+    function normalizePhoneticTranscript(raw) {
+      let text = String(raw || "")
+        .replace(/தூரம்\s*பருப்பு|துவர\s*பருப்பு/gi, "துவரம் பருப்பு")
+        .replace(/பொன்னு\s*அரிசி|பொன்னி\s*அரிச்சி/gi, "பொன்னி அரிசி")
+        .replace(/சக்கர\b|சக்கரை/gi, "சர்க்கரை");
+
+      const knownCustomers = Array.from(new Set([
+        ...Object.keys(state.udhaar || {}),
+        ...state.transactions.map(t => t.customer).filter(Boolean)
+      ]));
+      if (knownCustomers.length) {
+        const tokens = text.split(/\s+/);
+        for (let i = 0; i < tokens.length; i++) {
+          for (const kc of knownCustomers) {
+            if (kc.includes(" ") && i + 1 < tokens.length) {
+              const pair = `${tokens[i]} ${tokens[i + 1]}`;
+              if (levenshteinSimilarity(pair, kc) >= 0.68) {
+                text = text.replace(pair, kc);
+                break;
+              }
+            } else if (tokens[i].length >= 3 && levenshteinSimilarity(tokens[i], kc) >= 0.72) {
+              tokens[i] = kc;
+            }
+          }
+        }
+        text = tokens.join(" ");
+      }
+      return text;
+    }
+
+    /**
+     * Highlights quantities & grocery items inside #userHeard live as words arrive.
+     */
+    function renderLiveHeard(rawText) {
+      const el = document.getElementById("userHeard");
+      if (!el) return;
+      const escaped = String(rawText || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      const highlighted = escaped
+        .replace(/(\d+(?:\.\d+)?\s*(?:கிலோ|லிட்டர்|பாக்கெட்|கட்டு|kg|l|litres?)?)/gi, '<span class="hl-qty">$1</span>')
+        .replace(/(பொன்னி அரிசி|துவரம் பருப்பு|சர்க்கரை|சமையல் எண்ணெய்|கீரை கட்டு|மேகி பாக்கெட்|பால்|பிஸ்கட்|முட்டை|சோப்பு|rice|dal|sugar|oil|maggi|milk)/gi, '<span class="hl-item">$1</span>');
+      el.innerHTML = `"${highlighted}"`;
+    }
+
+    /**
+     * Plays a subtle 120ms Web Audio confirmation chime ONLY when a bill saves (no mic beeps!).
+     */
+    function playSaveChime() {
+      if (isVoiceMuted) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = unlockCtx || new AC();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.065);
+          gain.gain.setValueAtTime(0.08, now + idx * 0.065);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.065);
+          osc.stop(now + idx * 0.065 + 0.13);
+        });
+      } catch {}
+    }
+
     function matchItemAlias(text) {
       if (/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i.test(text)) return "ponni_rice";
-      if (/பருப்பு|துவரம்|dal|toor/i.test(text)) return "toor_dal";
-      if (/சர்க்கரை|சுகர்|சீனி|sugar/i.test(text)) return "sugar";
+      if (/பருப்பு|துவரம்|தூரம்|dal|toor/i.test(text)) return "toor_dal";
+      if (/சர்க்கரை|சுகர்|சீனி|சக்கர|sugar/i.test(text)) return "sugar";
       if (/எண்ணெய்|ஆயில்|oil/i.test(text)) return "oil";
       if (/கீரை|keerai/i.test(text)) return "keerai";
       return null;
@@ -2478,6 +2576,9 @@
           state.inventory[k].qty = Math.max(0, +(state.inventory[k].qty - q).toFixed(2));
         });
         pendingContext = null;
+        lastActionCompleted = true;
+        lastValidUtterance = "";
+        playSaveChime();
 
         // 3-Way Payment Mode Rule (customer name NEVER forces Udhaar unless credit words appear!)
         const isUdhaar = /கடன்|உதார்|udhaar|kadan|account/i.test(lower);
@@ -2520,17 +2621,99 @@
      * falling back to /api/parse (Gemini 2.5 Flash) with full currentDateTime & shopState context.
      * @param {string} spokenText - Raw transcript from Web Speech API or quick-action chip.
      */
+    let lastValidUtterance = "";
+    let lastSpeechTimestamp = 0;
+    let lastActionCompleted = true;
+
+    function isResumeCommand(text) {
+      const clean = String(text || "").trim().toLowerCase();
+      return ["proceed", "continue", "what i said", "previously", "resume", "முன்னாடி", "தொடரு", "அதை", "சொன்னதை", "மேல சொல்லு"].some(t => clean.includes(t));
+    }
+
+    function isAccidentalTrigger(text) {
+      const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+      const fillers = ["hi", "hello", "ஹாய்", "ஹலோ", "ம்", "ஆ", "ok", "hmm"];
+      return words.length <= 2 && fillers.includes(words[0]?.toLowerCase());
+    }
+
+    /**
+     * Corrects the quantity of the latest bill within 60s (e.g. "5 கிலோ இல்ல, 3 கிலோ").
+     */
+    function correctLastBillQuantity(newQty) {
+      const tx = state.transactions[0];
+      if (!tx || !Array.isArray(tx.items) || !tx.items.length || newQty <= 0) {
+        speakTamil("அண்ணாச்சி, திருத்துறதுக்கு கடைசி பில் விவரம் தெளிவா இல்லீங்க.");
+        return;
+      }
+      const line = tx.items[0];
+      const oldQty = Number(line.qty) || 1;
+      const key = matchItemAlias(line.itemName || "")
+               || Object.keys(state.inventory).find(k => state.inventory[k].name === line.itemName);
+      if (!key || !state.inventory[key]) {
+        speakTamil("அண்ணாச்சி, அந்தப் பொருள் ஸ்டாக்ல கிடைக்கலைங்க.");
+        return;
+      }
+      pushUndoSnapshot();
+      const item = state.inventory[key];
+      const deltaQty = oldQty - newQty;
+      item.qty = Math.max(0, +(item.qty + deltaQty).toFixed(2));
+      const newLineTotal = +(newQty * (Number(line.unitPrice) || item.price)).toFixed(2);
+      const amtDiff = newLineTotal - (Number(tx.amount) || 0);
+      line.qty = newQty;
+      line.lineTotal = newLineTotal;
+      tx.amount = Math.max(0, (Number(tx.amount) || 0) + amtDiff);
+      state.todaySales = Math.max(0, +(state.todaySales + amtDiff).toFixed(2));
+      if ((tx.paymentMode === "UDHAAR" || tx.type === "SALE_UDHAAR") && tx.customer) {
+        state.udhaar[tx.customer] = Math.max(0, (state.udhaar[tx.customer] || 0) + amtDiff);
+        if (state.udhaar[tx.customer] === 0) delete state.udhaar[tx.customer];
+      }
+      tx.desc = tx.desc.replace(/\d+(?:\.\d+)?/, String(newQty)).replace(/₹\d+(?:\.\d+)?/, `₹${tx.amount}`);
+      saveState();
+      playSaveChime();
+      lastActionCompleted = true;
+      speakTamil(
+        `சரிங்க அண்ணாச்சி, ${line.itemName} ${newQty} ${line.unit} (₹${tx.amount})னு திருத்திட்டேன்!`,
+        `சரிங்க அண்ணாச்சி, ${line.itemName} ${numberToTamilWords(newQty)} ${line.unit}, மொத்தம் ${numberToTamilWords(tx.amount)} ரூபாய்னு திருத்தி வச்சிட்டேங்க!`
+      );
+    }
+
     async function processCommand(spokenText) {
-      const cleanedText = deduplicateTranscript(spokenText);
+      let cleanedText = normalizePhoneticTranscript(deduplicateTranscript(spokenText));
       if (!cleanedText) return;
+
+      // 1. Ignore accidental filler greetings ("hi", "hello") without erasing saved cut-off speech
+      if (isAccidentalTrigger(cleanedText)) {
+        document.getElementById("statusBadge").textContent = "🎙️ சொல்லுங்க அண்ணாச்சி, கேட்கிறேன்...";
+        return;
+      }
+
+      // 2. Continuity: Resume cut-off command OR auto-merge fragment within 15 seconds if prior bill didn't finish
+      let payloadTranscript = cleanedText;
+      const withinMergeWindow = (Date.now() - lastSpeechTimestamp) < 15000;
+      if (isResumeCommand(cleanedText) && lastValidUtterance) {
+        payloadTranscript = `[User is resuming their previous cut-off request. Previous incomplete speech: "${lastValidUtterance}". Current command: "${cleanedText}"]`;
+      } else {
+        if (withinMergeWindow && !lastActionCompleted && lastValidUtterance) {
+          cleanedText = deduplicateTranscript(`${lastValidUtterance} ${cleanedText}`);
+          payloadTranscript = cleanedText;
+        }
+        lastValidUtterance = cleanedText;
+        lastSpeechTimestamp = Date.now();
+        lastActionCompleted = false;
+      }
 
       pushChatHistory("user", cleanedText);
       const dict = uiStrings[currentLang];
-      document.getElementById("userHeard").textContent = `"${cleanedText}"`;
+      renderLiveHeard(cleanedText);
       document.getElementById("statusBadge").textContent = dict.processingStatus;
 
-      // Instant UI-only & Payment-Flip fast-path — grocery/stock intents go to LLM first
+      // Instant UI-only & Payment/Quantity Correction fast-path — grocery/stock intents go to LLM first
       const lower = cleanedText.toLowerCase().trim();
+      const qtyFixMatch = lower.match(/(?:\d+(?:\.\d+)?)\s*(?:கிலோ|kg)?\s*இல்ல[,\s]*(?:வெறும்\s*)?(\d+(?:\.\d+)?)/i);
+      if (qtyFixMatch) {
+        correctLastBillQuantity(parseFloat(qtyFixMatch[1]));
+        return;
+      }
       const hasAnyItem = /பொன்னி|அரிசி|rice|பருப்பு|dal|சர்க்கரை|sugar|எண்ணெய்|oil|கீரை|keerai|மேகி|maggi|பால்|milk|பிஸ்கட்|biscuit|முட்டை|egg|சோப்பு|soap/i.test(lower);
       if (!hasAnyItem && /இல்ல\s*ஜிபே|ஜிபே\s*பண்ணி|gpay\s*(pannitaru|maathu|aanadhu|thaan)|ஜிபே\s*தான்|கடனா\s*மாத்து|udhaar\s*maathu|cash.?a\s*maathu|ரொக்கமா\s*மாத்து/i.test(lower)) {
         const flipMode = /ஜிபே|gpay|upi|online|phonepe|paytm/i.test(lower) ? "GPAY"
@@ -2538,6 +2721,7 @@
                        : /ரொக்கம்|cash|காசு/i.test(lower) ? "CASH" : null;
         if (flipMode) {
           pendingContext = null;
+          lastActionCompleted = true;
           changeLastPaymentMode(flipMode);
           return;
         }
@@ -2576,8 +2760,9 @@
         speakTamil("சரி அண்ணாச்சி, குரோக் ஏஐக்கு மாத்திட்டேன்.");
         return;
       }
-      if (/தப்பா எழுதிட்டேன்|தப்பா போட்டேன்|தப்பா போட்டுட்டேன்|கடைசி பில் கேன்சல்|கடைசி கணக்கு கேன்சல்|கேன்சல் பண்ணு|last bill cancel|undo last/i.test(lower)) {
+      if (/கடைசி\s*பில்(லை)?\s*நீக்கு|delete\s*last|தப்பா எழுதிட்டேன்|தப்பா போட்டேன்|தப்பா போட்டுட்டேன்|கடைசி பில் கேன்சல்|கடைசி கணக்கு கேன்சல்|கேன்சல் பண்ணு|last bill cancel|undo last/i.test(lower)) {
         pendingContext = null;
+        lastActionCompleted = true;
         undoLastTransaction();
         return;
       }
@@ -2596,7 +2781,7 @@
       try {
         const now = new Date();
         const payload = {
-          transcript: cleanedText,
+          transcript: payloadTranscript,
           targetLang: currentLang,
           preferredProvider: activeProvider,
           customPersona: voiceConfig.persona || "",
@@ -2746,16 +2931,20 @@
         return;
       }
 
+      const dbList = [];
+      if (Array.isArray(parsed.actions) && parsed.actions.length) {
+        parsed.actions.forEach(a => { if (a && a.type && a.type !== "NONE") dbList.push(a); });
+      } else if (parsed.dbRecord && parsed.dbRecord.type && parsed.dbRecord.type !== "NONE") {
+        dbList.push(parsed.dbRecord);
+      }
+
       const db = parsed.dbRecord;
       const nowTime = db?.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const hasMutation = db && db.type && db.type !== "NONE";
       const lowAlerts = [];
+      const remainingParts = [];
+      let committedAnyMutation = false;
 
-      if (hasMutation) {
-        pushUndoSnapshot();
-
-        // Apply stockDelta AND auto-create unknown dynamic items (e.g. Maggi, Milk) seamlessly
-        const remainingParts = [];
+      if (dbList.length) {
         const ensureInventoryItem = (itemName, fallbackUnit = "பீஸ்", fallbackPrice = 20) => {
           let key = matchItemAlias(itemName || "")
                  || Object.keys(state.inventory).find(k => state.inventory[k].name === itemName);
@@ -2775,68 +2964,82 @@
           return key;
         };
 
-        if (Array.isArray(db.stockDelta)) {
-          db.stockDelta.forEach(s => {
-            const matchedLine = Array.isArray(db.items) ? db.items.find(i => i.itemName === s.itemName) : null;
-            const key = ensureInventoryItem(s.itemName, matchedLine?.unit || "பீஸ்", matchedLine?.unitPrice || 20);
-            if (key && state.inventory[key]) {
-              const item = state.inventory[key];
-              const wasLow = item.qty <= item.low;
-              item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
-              remainingParts.push(`${item.name} ${item.qty} ${item.unit}`);
-              if (!wasLow && item.qty <= item.low && (s.change || 0) < 0) {
-                lowAlerts.push(item.name);
+        for (const rec of dbList) {
+          const isSaleRec = rec.type === "SALE_CASH" || rec.type === "SALE_GPAY" || rec.type === "SALE_UDHAAR";
+          const hasInvalidZeroQty = Array.isArray(rec.items) && rec.items.length > 0 && rec.items.every(i => (Number(i.qty) || 0) <= 0);
+          // Zero-Quantity & Zero-Amount Guardrail: NEVER save 0 கிலோ phantom entries!
+          if ((isSaleRec && ((Number(rec.totalAmount) || 0) <= 0 || hasInvalidZeroQty)) || (rec.type === "ADD_STOCK" && hasInvalidZeroQty)) {
+            continue;
+          }
+
+          if (!committedAnyMutation) pushUndoSnapshot();
+          committedAnyMutation = true;
+
+          if (Array.isArray(rec.stockDelta)) {
+            rec.stockDelta.forEach(s => {
+              const matchedLine = Array.isArray(rec.items) ? rec.items.find(i => i.itemName === s.itemName) : null;
+              const key = ensureInventoryItem(s.itemName, matchedLine?.unit || "பீஸ்", matchedLine?.unitPrice || 20);
+              if (key && state.inventory[key]) {
+                const item = state.inventory[key];
+                const wasLow = item.qty <= item.low;
+                item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
+                remainingParts.push(`${item.name} ${item.qty} ${item.unit}`);
+                if (!wasLow && item.qty <= item.low && (s.change || 0) < 0) {
+                  lowAlerts.push(item.name);
+                }
               }
-            }
+            });
+          }
+
+          if (isSaleRec && rec.totalAmount > 0) {
+            state.todaySales += rec.totalAmount;
+            state.billCount += 1;
+          }
+
+          const resolvedMode = rec.type === "SALE_UDHAAR" ? "UDHAAR"
+                             : rec.type === "SALE_GPAY" ? "GPAY"
+                             : (rec.paymentMode === "GPAY" || rec.paymentMode === "UDHAAR") ? rec.paymentMode
+                             : "CASH";
+
+          if (rec.udhaarDelta && rec.udhaarDelta.customerName && rec.udhaarDelta.change) {
+            const cname = rec.udhaarDelta.customerName;
+            const nextBal = Math.max(0, (state.udhaar[cname] || 0) + rec.udhaarDelta.change);
+            if (nextBal === 0) delete state.udhaar[cname];
+            else state.udhaar[cname] = nextBal;
+          }
+
+          const itemSummary = Array.isArray(rec.items) && rec.items.length
+            ? rec.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
+            : (parsed.uiDisplayText || rec.rawTranscript || "");
+          const prefix = rec.type === "ADD_STOCK" ? "வரவு: "
+                       : rec.type === "UDHAAR_PAID" ? `${rec.customerName || ""} வரவு: `
+                       : resolvedMode === "UDHAAR" ? `${rec.customerName || ""} கடன்: `
+                       : resolvedMode === "GPAY" ? `${rec.customerName ? rec.customerName + " " : ""}GPay: `
+                       : `${rec.customerName ? rec.customerName + " " : ""}ரொக்கம்: `;
+          state.transactions.unshift({
+            desc: `${prefix}${itemSummary}${rec.totalAmount ? ` (₹${rec.totalAmount})` : ""}`,
+            customer: rec.customerName || null,
+            items: rec.items || [],
+            amount: rec.totalAmount || 0,
+            paymentMode: isSaleRec ? resolvedMode : null,
+            type: rec.type,
+            remainingStock: remainingParts.join(", "),
+            time: rec.time || nowTime
           });
         }
 
-        // Apply todaySales & billCount for Cash, GPay, and Udhaar sales
-        const isSale = db.type === "SALE_CASH" || db.type === "SALE_GPAY" || db.type === "SALE_UDHAAR";
-        if (isSale && db.totalAmount > 0) {
-          state.todaySales += db.totalAmount;
-          state.billCount += 1;
+        if (committedAnyMutation) {
+          saveState();
+          playSaveChime();
+          lastActionCompleted = true;
+          lastValidUtterance = "";
         }
-
-        const resolvedMode = db.type === "SALE_UDHAAR" ? "UDHAAR"
-                           : db.type === "SALE_GPAY" ? "GPAY"
-                           : (db.paymentMode === "GPAY" || db.paymentMode === "UDHAAR") ? db.paymentMode
-                           : "CASH";
-
-        // Apply udhaarDelta
-        if (db.udhaarDelta && db.udhaarDelta.customerName && db.udhaarDelta.change) {
-          const cname = db.udhaarDelta.customerName;
-          const nextBal = Math.max(0, (state.udhaar[cname] || 0) + db.udhaarDelta.change);
-          if (nextBal === 0) delete state.udhaar[cname];
-          else state.udhaar[cname] = nextBal;
-        }
-
-        // Log structured transaction with buyer, items, paymentMode, time, and remaining stock
-        const itemSummary = Array.isArray(db.items) && db.items.length
-          ? db.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
-          : (parsed.uiDisplayText || db.rawTranscript);
-        const prefix = db.type === "ADD_STOCK" ? "வரவு: "
-                     : db.type === "UDHAAR_PAID" ? `${db.customerName || ""} வரவு: `
-                     : resolvedMode === "UDHAAR" ? `${db.customerName || ""} கடன்: `
-                     : resolvedMode === "GPAY" ? `${db.customerName ? db.customerName + " " : ""}GPay: `
-                     : `${db.customerName ? db.customerName + " " : ""}ரொக்கம்: `;
-        state.transactions.unshift({
-          desc: `${prefix}${itemSummary}${db.totalAmount ? ` (₹${db.totalAmount})` : ""}`,
-          customer: db.customerName || null,
-          items: db.items || [],
-          amount: db.totalAmount || 0,
-          paymentMode: isSale ? resolvedMode : null,
-          type: db.type,
-          remainingStock: remainingParts.join(", "),
-          time: nowTime
-        });
-        saveState();
 
         // Guarantee full real reply (buyer + items + mode + time + remaining stock) if LLM omitted text fields
-        if (!parsed.uiDisplayText && !parsed.spokenReply) {
+        if (!parsed.uiDisplayText && !parsed.spokenReply && db) {
           const buyer = db.customerName ? `${db.customerName} ` : "";
           const remStr = remainingParts.length ? ` மிச்சம் ${remainingParts.join(", ")} இருக்கு.` : "";
-          parsed.uiDisplayText = `${buyer}${itemSummary} (${nowTime}) — ₹${db.totalAmount || 0}.${remStr}`;
+          parsed.uiDisplayText = `${buyer}${db.rawTranscript || ""} (${nowTime}) — ₹${db.totalAmount || 0}.${remStr}`;
           parsed.spokenReply = parsed.uiDisplayText;
         }
       }
@@ -2924,11 +3127,11 @@
                 lastLoudAt = Date.now();
               }
               const now = Date.now();
-              if (heardVoice && now - lastLoudAt > 950) {
+              if (!walkieHoldActive && heardVoice && now - lastLoudAt > 1400) {
                 stopActiveVoiceCapture();
                 return;
               }
-              if (!heardVoice && now - startedAt > 7500) {
+              if (!walkieHoldActive && !heardVoice && now - startedAt > 7500) {
                 stopActiveVoiceCapture();
                 return;
               }
@@ -3007,11 +3210,16 @@
       recognition.onresult = (event) => {
         clearTimeout(silenceTimer);
         let interimTranscript = "";
+        let lowConf = false;
 
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          const chunk = deduplicateTranscript(event.results[i][0].transcript);
+          const resObj = event.results[i];
+          const chunk = deduplicateTranscript(resObj[0].transcript);
           if (!chunk) continue;
-          if (event.results[i].isFinal) {
+          if (typeof resObj[0].confidence === "number" && resObj[0].confidence > 0 && resObj[0].confidence < 0.65) {
+            lowConf = true;
+          }
+          if (resObj.isFinal) {
             fullTranscriptBuffer = deduplicateTranscript(`${fullTranscriptBuffer} ${chunk}`);
           } else {
             interimTranscript = `${interimTranscript} ${chunk}`.trim();
@@ -3020,14 +3228,16 @@
 
         const liveDisplay = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
         if (liveDisplay) {
-          document.getElementById("userHeard").textContent = `"${liveDisplay}"`;
+          renderLiveHeard(liveDisplay);
         }
 
-        // Wait 850ms of silence after speech stops, then stop once cleanly (never loop-restart beeps)
-        silenceTimer = setTimeout(() => {
-          isManualStop = true;
-          try { recognition.stop(); } catch {}
-        }, 850);
+        // Hold-to-talk keeps mic open until release; tap uses 2.0s grace period for counting/weighing pauses
+        if (!walkieHoldActive) {
+          silenceTimer = setTimeout(() => {
+            isManualStop = true;
+            try { recognition.stop(); } catch {}
+          }, lowConf ? 2200 : 1250);
+        }
       };
 
       recognition.onerror = () => {
@@ -3048,9 +3258,14 @@
       };
     }
 
+    let walkieHoldActive = false;
+    let walkieHoldTimer = null;
+
     function stopListening() {
       const dict = uiStrings[currentLang];
       isListening = false;
+      walkieHoldActive = false;
+      clearTimeout(walkieHoldTimer);
       document.getElementById("micBtn")?.classList.remove("listening");
       document.getElementById("micLabel").textContent = dict.micSpeak;
     }
@@ -3080,7 +3295,33 @@
       }
     }
 
-    document.getElementById("micBtn")?.addEventListener("click", toggleMic);
+    const micBtnEl = document.getElementById("micBtn");
+    if (micBtnEl) {
+      micBtnEl.addEventListener("pointerdown", () => {
+        clearTimeout(walkieHoldTimer);
+        walkieHoldTimer = setTimeout(() => {
+          if (!isListening) {
+            walkieHoldActive = true;
+            toggleMic();
+          } else {
+            walkieHoldActive = true;
+          }
+        }, 420);
+      });
+      ["pointerup", "pointercancel"].forEach(evt => {
+        micBtnEl.addEventListener(evt, () => {
+          clearTimeout(walkieHoldTimer);
+          if (walkieHoldActive && isListening) {
+            walkieHoldActive = false;
+            stopActiveVoiceCapture();
+          }
+        });
+      });
+      micBtnEl.addEventListener("click", () => {
+        if (walkieHoldActive) { walkieHoldActive = false; return; }
+        toggleMic();
+      });
+    }
     document.getElementById("replayBtn")?.addEventListener("click", () => speakTamil(lastTamilReply));
     document.getElementById("kbdInput")?.addEventListener("keydown", e => {
       if (e.key === "Enter") {
