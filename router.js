@@ -19,7 +19,7 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
       const payload = {
         model,
         temperature: 0.2,
-        max_tokens: 350,
+        max_tokens: 900,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },

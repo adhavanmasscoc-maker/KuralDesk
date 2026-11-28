@@ -1022,18 +1022,13 @@
         keerai:     { name: "கீரை கட்டு", qty: 20, unit: "கட்டு", price: 15, low: 5 },
         oil:        { name: "சமையல் எண்ணெய்", qty: 8, unit: "லிட்டர்", price: 135, low: 3 }
       },
-      udhaar: {
-        "முருகன்": 250,
-        "செல்வம்": 120
-      },
-      transactions: [
-        { desc: "பொன்னி அரிசி 2 கிலோ (ரொக்கம்)", amount: 100, time: "09:15 AM" }
-      ],
-      todaySales: 100,
-      billCount: 1
+      udhaar: {},
+      transactions: [],
+      todaySales: 0,
+      billCount: 0
     };
 
-    let state = JSON.parse(localStorage.getItem("kuraldesk_db_v1")) || structuredClone(defaultState);
+    let state = JSON.parse(localStorage.getItem("kuraldesk_db_v2")) || structuredClone(defaultState);
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
     const defaultVoiceConfig = {
       engine: "neural",
@@ -1099,7 +1094,7 @@
      * Persists the store state to localStorage and refreshes the swipe-up ledger UI.
      */
     function saveState() {
-      localStorage.setItem("kuraldesk_db_v1", JSON.stringify(state));
+      localStorage.setItem("kuraldesk_db_v2", JSON.stringify(state));
       renderLedger();
     }
 
@@ -1974,7 +1969,9 @@
       if (hasMutation) {
         pushUndoSnapshot();
 
-        // Apply stockDelta by canonical Tamil item name or alias + track newly low-stock items
+        // Apply stockDelta by canonical Tamil item name or alias + track remaining & low stock
+        const lowAlerts = [];
+        const remainingParts = [];
         if (Array.isArray(db.stockDelta)) {
           db.stockDelta.forEach(s => {
             const key = matchItemAlias(s.itemName || "")
@@ -1983,6 +1980,7 @@
               const item = state.inventory[key];
               const wasLow = item.qty <= item.low;
               item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
+              remainingParts.push(`${item.name} ${item.qty} ${item.unit}`);
               if (!wasLow && item.qty <= item.low && (s.change || 0) < 0) {
                 lowAlerts.push(item.name);
               }
@@ -2004,24 +2002,36 @@
           else state.udhaar[cname] = nextBal;
         }
 
-        // Log transaction
+        // Log structured transaction with buyer, items, time, and remaining stock
         const itemSummary = Array.isArray(db.items) && db.items.length
           ? db.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
           : (parsed.uiDisplayText || db.rawTranscript);
         const prefix = db.type === "ADD_STOCK" ? "வரவு: "
                      : db.type === "UDHAAR_PAID" ? `${db.customerName || ""} வரவு: `
                      : db.type === "SALE_UDHAAR" ? `${db.customerName || ""} கடன்: `
-                     : "விற்பனை: ";
+                     : `${db.customerName ? db.customerName + " " : ""}விற்பனை: `;
         state.transactions.unshift({
           desc: `${prefix}${itemSummary}${db.totalAmount ? ` (₹${db.totalAmount})` : ""}`,
+          customer: db.customerName || null,
+          items: db.items || [],
           amount: db.totalAmount || 0,
+          type: db.type,
+          remainingStock: remainingParts.join(", "),
           time: nowTime
         });
         saveState();
+
+        // Guarantee full real reply (buyer + items + time + remaining stock) if LLM omitted text fields
+        if (!parsed.uiDisplayText && !parsed.spokenReply) {
+          const buyer = db.customerName ? `${db.customerName} ` : "";
+          const remStr = remainingParts.length ? ` மிச்சம் ${remainingParts.join(", ")} இருக்கு.` : "";
+          parsed.uiDisplayText = `${buyer}${itemSummary} (${nowTime}) — ₹${db.totalAmount || 0}.${remStr}`;
+          parsed.spokenReply = parsed.uiDisplayText;
+        }
       }
 
       const lowSuffix = lowAlerts.length ? ` கவனம் அண்ணாச்சி, ${lowAlerts.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
-      const displayText = (parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || "சரி அண்ணாச்சி.") + lowSuffix;
+      const displayText = (parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || `கேட்டது: "${db?.rawTranscript || ""}"`) + lowSuffix;
       const spokenText = (parsed.spokenReply || parsed.tamil_reply || displayText) + lowSuffix;
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }

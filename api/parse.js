@@ -64,7 +64,14 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - If the previous turn asked which item arrived (intent: "ADD_STOCK", qty: 10) and user replies with ONLY an item name ("அரிசி" / "rice" / "பொன்னி"), complete ADD_STOCK for 10 kg பொன்னி அரிசி and set needsFollowUp: false, pendingContext: null.
    - If user says "10kg stock vandhiruku" / "சரி 10kg ஸ்டாக் வந்து இருக்கு" WITHOUT naming an item, DO NOT run CHECK_STOCK! Set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", customerName: null, qty: 10, unit: "kg", missingField: "item" }, and ask in Tamil which item arrived.
    - Convert Tamil number words accurately: "ஒன்னு"/"ஒரு"=1, "ரெண்டு"=2, "மூணு"=3, "நாலு"=4, "அஞ்சு"/"ஐந்து"=5, "ஆறு"=6, "ஏழு"=7, "எட்டு"=8, "ஒன்பது"=9, "பத்து"=10.
-3. DISTINGUISH STOCK, SALES & HISTORY INTENTS:
+3. PURCHASE & HISTORY RESPONSE FORMAT (MANDATORY):
+   - Whenever anyone buys something (SALE_CASH or SALE_UDHAAR), BOTH "spokenReply" and "uiDisplayText" MUST explicitly include ALL 4 details:
+     (a) Customer name (if given, e.g., "முருகன்"),
+     (b) Item(s) & quantity bought + total amount,
+     (c) Exact purchase time from currentDateTime.time (written in pure Tamil words in spokenReply, e.g., "நாலு மணி இருபத்தி ரெண்டு நிமிடத்துக்கு"),
+     (d) Remaining stock after deducting from shopState.inventory (e.g., "பொன்னி அரிசி நாற்பத்தி அஞ்சு கிலோ மிச்சம் இருக்கு").
+   - NEVER invent fake names, prices, or transactions! For QUERY_HISTORY, read strictly from shopState.recentTransactions (if empty, say nobody has bought anything yet).
+4. DISTINGUISH STOCK, SALES & HISTORY INTENTS:
    - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK (increase stock).
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK (read stock).
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "எந்த டைம்" / "history" -> QUERY_HISTORY (read matching entries from shopState.recentTransactions with customer name, item, qty, amount, and exact time).
@@ -88,8 +95,10 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "எண்ணெய்", "oil", "ஆயில்", "சமையல் எண்ணெய்" -> "சமையல் எண்ணெய்"
 6. LOCAL UNITS: "அரை/arai" = 0.5, "கால்/kaal" = 0.25, "முக்கால்/mukaal" = 0.75, "கட்டு/kattu" = 1.
 
-### REQUIRED JSON OUTPUT SCHEMA
+### REQUIRED JSON OUTPUT SCHEMA (put spokenReply and uiDisplayText FIRST)
 {
+  "spokenReply": "Pure Tamil words only (no digits 0-9, no English words). For sales: include buyer name, item/qty, exact time in Tamil words, and remaining stock!",
+  "uiDisplayText": "Clean Tamil text with buyer name, item/qty, ₹ total, time, and remaining stock for screen",
   "intent": "SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
   "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
   "needsFollowUp": boolean,
@@ -114,9 +123,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
     "stockDelta": [{ "itemName": "string", "change": number }],
     "udhaarDelta": { "customerName": "string or null", "change": number },
     "rawTranscript": "${transcript}"
-  },
-  "spokenReply": "Pure Tamil words only (no digits or English)",
-  "uiDisplayText": "Clean Tamil text with ₹ and numbers for screen"
+  }
 }`;
 
   const result = await routeAIRequest({
