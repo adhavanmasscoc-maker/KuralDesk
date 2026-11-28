@@ -809,10 +809,6 @@
     <div class="header-actions">
       <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Always Live Mode">🔴 Live</button>
       <button class="live-pill off" id="muteBtn" onclick="toggleMute()" title="Mute / Unmute Voice" style="padding:5px 8px;">🔊</button>
-      <div class="ui-switch" role="group" aria-label="Switch UI Layout">
-        <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
-        <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
-      </div>
     </div>
   </header>
 
@@ -988,6 +984,13 @@
 
     <div class="admin-card">
       <h2>2. Conversational LLM Brain &amp; Persona</h2>
+      <div class="admin-field">
+        <label>Counter Screen Layout</label>
+        <select id="cfgUiMode">
+          <option value="ui1">UI 1 — Classic Giant Mic Orb (Recommended)</option>
+          <option value="ui2">UI 2 — Live Radial 64-Bar Visualizer</option>
+        </select>
+      </div>
       <div class="admin-field">
         <label>Primary LLM Provider</label>
         <select id="cfgProvider">
@@ -2302,8 +2305,8 @@
     function setUiMode(mode) {
       const isUi2 = mode === "ui2";
       document.body.classList.toggle("ui-template5", isUi2);
-      document.getElementById("btnUi1").classList.toggle("active", !isUi2);
-      document.getElementById("btnUi2").classList.toggle("active", isUi2);
+      document.getElementById("btnUi1")?.classList.toggle("active", !isUi2);
+      document.getElementById("btnUi2")?.classList.toggle("active", isUi2);
       document.getElementById("brandSub").textContent = isUi2
         ? "KURALDESK · LIVE"
         : "அண்ணாச்சி கடை உதவியாளர்";
@@ -2373,6 +2376,7 @@
       document.getElementById("cfgPitch").value = voiceConfig.pitch;
       document.getElementById("pitchVal").textContent = `${voiceConfig.pitch} Hz`;
       document.getElementById("cfgProvider").value = voiceConfig.provider;
+      document.getElementById("cfgUiMode").value = localStorage.getItem("kuraldesk_ui_mode") || "ui1";
       document.getElementById("cfgApiKey").value = voiceConfig.apiKey || "";
       document.getElementById("cfgPersona").value = voiceConfig.persona || "";
 
@@ -2413,6 +2417,7 @@
         activeProvider = voiceConfig.provider;
         localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
         localStorage.setItem("kuraldesk_provider", activeProvider);
+        localStorage.setItem("kuraldesk_ui_mode", document.getElementById("cfgUiMode").value);
         const msg = document.getElementById("adminSaveMsg");
         msg.style.display = "block";
         setTimeout(() => { msg.style.display = "none"; }, 2500);
