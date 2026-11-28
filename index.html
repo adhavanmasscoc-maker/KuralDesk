@@ -762,6 +762,111 @@
       50% { transform: scale(1.02); }
     }
 
+    /* 0ms Inline Loading Spinner & Record -> Tick (✓) Audio Bar */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2.5px solid rgba(26, 117, 68, 0.25);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spinLoader 0.65s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spinLoader { to { transform: rotate(360deg); } }
+
+    .record-bar {
+      display: none;
+      width: 100%;
+      background: #FFFFFF;
+      border: 2px solid var(--danger);
+      border-radius: 42px;
+      padding: 8px 10px 8px 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.18);
+      min-height: 76px;
+    }
+    .record-bar.active { display: flex; }
+
+    .rec-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rec-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--danger);
+      flex-shrink: 0;
+      animation: micPulse 1s infinite ease-in-out;
+    }
+
+    .rec-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .rec-timer {
+      font-family: 'Plus Jakarta Sans', monospace;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--danger);
+    }
+
+    .rec-hint {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rec-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .rec-cancel-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: #F3F4F6;
+      color: var(--text);
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .rec-confirm-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      background: var(--green);
+      color: #FFFFFF;
+      font-size: 1.45rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 16px rgba(26, 117, 68, 0.34);
+    }
+    .rec-confirm-btn:active, .rec-cancel-btn:active { transform: scale(0.94); }
+
     /* 4-Tab Navigation Bar (Home, Stock, Kadan, Kanakku) */
     .nav-bar {
       background: #FFFFFF;
@@ -976,14 +1081,27 @@
           <div class="ai-reply" id="aiReply" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
         </div>
 
-        <!-- Mic Pane (Big Center Mic + Side Keyboard Circle, Zero Suggestion Clutter) -->
+        <!-- Mic Pane (Big Center Mic + Side Keyboard Circle + Record -> Tick Confirm Strip) -->
         <div class="mobile-bottom-dock" id="micDockHost">
           <div class="mic-pane">
             <div class="kbd-input-bar" id="kbdInputBar">
               <input type="text" id="kbdInput" placeholder="தமிழ் / Tanglish / English-ல் தட்டச்சு செய்க..." />
-              <button class="kbd-send-btn" id="kbdSendBtn" onclick="submitKeyboardCommand()">அனுப்பு</button>
+              <button class="kbd-send-btn" id="kbdSendBtn" data-i18n="sendBtn" onclick="submitKeyboardCommand()">அனுப்பு</button>
             </div>
-            <div class="mic-action-row">
+            <div class="record-bar" id="recordBar">
+              <div class="rec-info">
+                <span class="rec-dot"></span>
+                <div class="rec-meta">
+                  <span class="rec-timer" id="recTimer">0:00</span>
+                  <span class="rec-hint" id="recHint" data-i18n="recHint">பேசி முடித்ததும் ✓ அழுத்துங்க</span>
+                </div>
+              </div>
+              <div class="rec-actions">
+                <button class="rec-cancel-btn" id="recCancelBtn" onclick="cancelRecording()" title="Cancel" aria-label="Cancel Recording">✕</button>
+                <button class="rec-confirm-btn" id="recConfirmBtn" onclick="confirmRecordingTick()" title="Done / Analyze" aria-label="Confirm Audio">✓</button>
+              </div>
+            </div>
+            <div class="mic-action-row" id="micActionRow">
               <button class="mic-hero-btn" id="micBtn" aria-label="Tap to Speak">
                 <svg class="mic-svg" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08a6.993 6.993 0 0 0 5.91-5.78c.1-.6-.39-1.14-1-1.14z"/>
@@ -1193,6 +1311,7 @@
       const btn = document.getElementById("kbdToggleBtn");
       const inp = document.getElementById("kbdInput");
       if (!bar || !btn) return;
+      if (typeof isListening !== "undefined" && isListening) cancelRecording();
       const open = bar.classList.toggle("open");
       btn.classList.toggle("active", open);
       if (open && inp) setTimeout(() => inp.focus(), 40);
@@ -1248,7 +1367,8 @@
         readyStatus: "தயார் — தட்டிப் பேசுங்க",
         listeningStatus: "🎙️ கேட்கிறேன் அண்ணாச்சி...",
         speakingStatus: "🔊 AI தமிழில் பேசுகிறது...",
-        processingStatus: "⚡ கணக்கு போடுகிறது...",
+        processingStatus: "கணக்கு போடுகிறேன்...",
+        analyzingText: "ஆடியோவை ஆராய்ந்து கணக்கு போடுகிறேன்...",
         todaySalesLbl: "இன்றைய விற்பனை",
         totalUdhaarLbl: "மொத்த கடன்",
         billsLbl: "பில்கள்",
@@ -1258,6 +1378,9 @@
         listenBtn: "🔊 கேட்க",
         micSpeak: "தட்டிப் பேசுங்க",
         micListening: "கேட்கிறேன்... பேசுங்க",
+        recHint: "பேசி முடித்ததும் ✓ அழுத்துங்க",
+        sendBtn: "அனுப்பு",
+        kbdPlaceholder: "தமிழ் / Tanglish / English-ல் தட்டச்சு செய்க...",
         navHome: "முகப்பு",
         navStock: "ஸ்டாக்",
         navKadan: "கடன்",
@@ -1269,14 +1392,17 @@
         balanceHeader: "பாக்கி",
         recentSectionTitle: "🕒 சமீபத்திய பதிவுகள்",
         convSectionTitle: "💬 உரையாடல் பதிவு (Voice Log)",
-        timeHeader: "நேரம்"
+        timeHeader: "நேரம்",
+        emptyBills: "பில்கள் இல்லை",
+        emptyConv: "உரையாடல் பதிவு இல்லை"
       },
       en: {
         brandSub: "Annachi Smart Store Assistant",
-        readyStatus: "Ready — Tap & Speak",
+        readyStatus: "Ready — Tap Mic & Speak",
         listeningStatus: "🎙️ Listening Annachi...",
         speakingStatus: "🔊 AI Speaking...",
-        processingStatus: "⚡ Calculating...",
+        processingStatus: "Calculating...",
+        analyzingText: "Analyzing voice & rephrasing...",
         todaySalesLbl: "Today's Sales",
         totalUdhaarLbl: "Total Udhaar",
         billsLbl: "Bills",
@@ -1286,20 +1412,59 @@
         listenBtn: "🔊 Replay",
         micSpeak: "Tap to Speak",
         micListening: "Listening...",
+        recHint: "Speak clearly, then tap ✓",
+        sendBtn: "Send",
+        kbdPlaceholder: "Type item, qty, or command in English / Tanglish...",
         navHome: "Home",
         navStock: "Stock",
-        navKadan: "Kadan",
-        navKanakku: "Kanakku",
+        navKadan: "Credit",
+        navKanakku: "Accounts",
         kadanBannerLbl: "Total Pending Credit to Collect",
-        stockSectionTitle: "📦 Live Stock",
+        stockSectionTitle: "📦 Live Stock Status",
         stockQtyHeader: "Price / Qty",
         udhaarSectionTitle: "💳 Credit Ledger (Udhaar)",
         balanceHeader: "Pending",
         recentSectionTitle: "🕒 Recent Bills",
         convSectionTitle: "💬 Voice Conversation Log",
-        timeHeader: "Time"
+        timeHeader: "Time",
+        emptyBills: "No bills recorded yet",
+        emptyConv: "No voice conversations yet"
       }
     };
+
+    const ITEM_EN_MAP = {
+      "பொன்னி அரிசி": "Ponni Rice",
+      "துவரம் பருப்பு": "Toor Dal",
+      "சர்க்கரை": "Sugar",
+      "கீரை கட்டு": "Keerai Greens",
+      "சமையல் எண்ணெய்": "Cooking Oil",
+      "மேகி பாக்கெட்": "Maggi Pack",
+      "செவ்வாழை": "Red Banana",
+      "வாழைப்பழம்": "Banana",
+      "பால்": "Milk",
+      "பிஸ்கட்": "Biscuit",
+      "முட்டை": "Egg",
+      "சோப்பு": "Soap"
+    };
+
+    const UNIT_EN_MAP = {
+      "கிலோ": "kg",
+      "லிட்டர்": "L",
+      "கட்டு": "bunch",
+      "பாக்கெட்": "pack",
+      "பீஸ்": "pcs",
+      "எண்": "pcs"
+    };
+
+    function localizeItemName(name) {
+      if (currentLang !== "en") return name;
+      return ITEM_EN_MAP[name] || name;
+    }
+
+    function localizeUnit(unit) {
+      if (currentLang !== "en") return unit;
+      return UNIT_EN_MAP[unit] || unit;
+    }
 
     let activeTab = "home";
 
@@ -1447,6 +1612,8 @@
         const key = el.getAttribute("data-i18n");
         if (dict[key]) el.textContent = dict[key];
       });
+      const kbdInp = document.getElementById("kbdInput");
+      if (kbdInp) kbdInp.placeholder = dict.kbdPlaceholder;
       const langBtn = document.getElementById("langBtn");
       if (langBtn) {
         langBtn.textContent = currentLang === "ta" ? "த | EN" : "TA | EN";
@@ -1454,7 +1621,9 @@
       if (recognition) {
         recognition.lang = currentLang === "en" ? "en-IN" : "ta-IN";
       }
+      updateAlwaysLiveUI();
       renderLedger();
+      renderConversations();
     }
 
     function toggleLanguage() {
@@ -1549,14 +1718,15 @@
       if (heroTotal) heroTotal.textContent = salesFormatted;
       if (heroCount) heroCount.textContent = currentLang === "en" ? `${state.billCount} Sales` : `${state.billCount} விற்பனைகள்`;
       if (heroSplit) {
-        heroSplit.textContent = `💵 Cash: ₹${cashSalesSum.toLocaleString("en-IN")} | 📱 GPay: ₹${gpaySalesSum.toLocaleString("en-IN")} | 📒 கடன்: ₹${creditSalesSum.toLocaleString("en-IN")}`;
+        const kLbl = currentLang === "en" ? "Credit" : "கடன்";
+        heroSplit.textContent = `💵 Cash: ₹${cashSalesSum.toLocaleString("en-IN")} | 📱 GPay: ₹${gpaySalesSum.toLocaleString("en-IN")} | 📒 ${kLbl}: ₹${creditSalesSum.toLocaleString("en-IN")}`;
       }
       if (heroLowAlert) {
         if (lowItems.length) {
           heroLowAlert.style.display = "block";
           const first = lowItems[0];
           heroLowAlert.textContent = currentLang === "en"
-            ? `⚠️ ${first.name} stock low (${first.qty} ${first.unit})`
+            ? `⚠️ ${localizeItemName(first.name)} stock low (${first.qty} ${localizeUnit(first.unit)})`
             : `⚠️ ${first.name} ஸ்டாக் குறைவு (${first.qty} ${first.unit})`;
         } else {
           heroLowAlert.style.display = "none";
@@ -1592,9 +1762,12 @@
                             : isGpay ? "📱 GPay"
                             : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
                             : (currentLang === "en" ? "Cash" : "ரொக்கம்");
-              const title = tx.customer || (isRestock ? "ஸ்டாக் வரவு" : isGpay ? "GPay விற்பனை" : "ரொக்க விற்பனை");
+              const title = tx.customer === "GPay விற்பனை" && currentLang === "en" ? "GPay Sale"
+                          : tx.customer || (isRestock ? (currentLang === "en" ? "Stock Added" : "ஸ்டாக் வரவு")
+                          : isGpay ? (currentLang === "en" ? "GPay Sale" : "GPay விற்பனை")
+                          : (currentLang === "en" ? "Cash Sale" : "ரொக்க விற்பனை"));
               const itemsText = Array.isArray(tx.items) && tx.items.length
-                ? tx.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
+                ? tx.items.map(i => `${i.qty} ${localizeUnit(i.unit)} ${localizeItemName(i.itemName)}`).join(", ")
                 : tx.desc;
               const undoStrip = (idx === 0 && undoActive && state.undoStack.length)
                 ? `<button class="tx-undo-bar" onclick="undoLastTransaction()">${currentLang === "en" ? "10-sec ↺ Undo Last Bill" : "10-வினாடி ↺ ரத்துசெய்"}</button>`
@@ -1639,17 +1812,18 @@
         const badgeLbl = isCritical ? (currentLang === "en" ? "Low" : "குறைவு")
                        : isWarn ? (currentLang === "en" ? "Warn" : "கவனம்")
                        : (currentLang === "en" ? "OK" : "சரி");
+        const dispUnit = localizeUnit(item.unit);
         return `
           <div class="stock-card">
             <div class="stock-card-top">
-              <div class="stock-card-name">${item.name}</div>
-              <div class="stock-card-price">₹${item.price}<small>/ ${item.unit}</small></div>
+              <div class="stock-card-name">${localizeItemName(item.name)}</div>
+              <div class="stock-card-price">₹${item.price}<small>/ ${dispUnit}</small></div>
             </div>
             <div class="stock-bar-track">
               <div class="stock-bar-fill" style="width:${Math.max(8, pct)}%;background:${barColor};"></div>
             </div>
             <div class="stock-card-foot">
-              <span>${item.qty} / ${cap} ${item.unit}</span>
+              <span>${item.qty} / ${cap} ${dispUnit}</span>
               <span class="pct-badge ${badgeCls}">${pct}% • ${badgeLbl}</span>
             </div>
           </div>`;
@@ -1661,7 +1835,10 @@
         .sort((a, b) => Number(b[1]) - Number(a[1]));
       document.getElementById("udhaarList").innerHTML = entries.length
         ? entries.map(([person, amt]) => {
-            const msg = encodeURIComponent(`வணக்கம் ${person}, அண்ணாச்சி கடையில ₹${amt} கடன் பாக்கி இருக்குங்க. வசதிப்படும் போது கொடுத்துடுங்க.`);
+            const rawMsg = currentLang === "en"
+              ? `Hello ${person}, a balance of ₹${amt} is pending at Annachi store. Please clear at your convenience.`
+              : `வணக்கம் ${person}, அண்ணாச்சி கடையில ₹${amt} கடன் பாக்கி இருக்குங்க. வசதிப்படும் போது கொடுத்துடுங்க.`;
+            const msg = encodeURIComponent(rawMsg);
             return `
             <div class="list-row">
               <strong>${person}</strong>
@@ -1675,13 +1852,17 @@
 
       // Render Kanakku Full Transactions List
       document.getElementById("txList").innerHTML = state.transactions.length
-        ? state.transactions.slice(0, 15).map(tx => `
+        ? state.transactions.slice(0, 15).map(tx => {
+            const label = Array.isArray(tx.items) && tx.items.length && currentLang === "en"
+              ? `${tx.customer === "GPay விற்பனை" ? "GPay" : (tx.customer || "Sale")}: ${tx.items.map(i => `${i.qty} ${localizeUnit(i.unit)} ${localizeItemName(i.itemName)}`).join(", ")} (₹${tx.amount})`
+              : tx.desc;
+            return `
             <div class="list-row">
-              <span>${tx.desc}</span>
+              <span>${label}</span>
               <span style="color:var(--muted); font-size:0.78rem; white-space:nowrap;">${tx.time || ""}</span>
-            </div>
-          `).join("")
-        : `<div class="list-row" style="color:var(--muted);">பில்கள் இல்லை</div>`;
+            </div>`;
+          }).join("")
+        : `<div class="list-row" style="color:var(--muted);">${uiStrings[currentLang].emptyBills}</div>`;
     }
 
     let currentAudio = null;
@@ -1802,16 +1983,17 @@
     function renderConversations() {
       const convEl = document.getElementById("convList");
       if (!convEl) return;
+      const userLabel = currentLang === "en" ? "🎙️ Annachi:" : "🎙️ அண்ணாச்சி:";
       convEl.innerHTML = conversationLog.length
         ? conversationLog.slice(0, 10).map(c => `
             <div class="row">
               <span style="max-width:75%;overflow:hidden;text-overflow:ellipsis;">
-                <strong>${c.role === "user" ? "🎙️ அண்ணாச்சி:" : "🤖 AI:"}</strong> ${c.text}
+                <strong>${c.role === "user" ? userLabel : "🤖 AI:"}</strong> ${c.text}
               </span>
               <span style="color:var(--muted);font-size:0.78rem;">${c.time || ""}</span>
             </div>
           `).join("")
-        : `<div class="row" style="color:var(--muted);">உரையாடல் பதிவு இல்லை</div>`;
+        : `<div class="row" style="color:var(--muted);">${uiStrings[currentLang].emptyConv}</div>`;
     }
 
     /**
@@ -1852,13 +2034,18 @@
     }
     let alwaysLive = localStorage.getItem("kuraldesk_always_live") === "true";
     let serverHasGroq = false;
+    let serverHasAudioSTT = false;
     let liveSessionActive = false;
     let autoMicTimer = null;
     const ttsCache = new Map();
 
+    function hasAudioSTT() {
+      const hasOverride = Boolean((voiceConfig.apiKey || "").trim());
+      return Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia && (serverHasAudioSTT || serverHasGroq || hasOverride));
+    }
+
     function useSilentWhisperMic() {
-      const hasGroqOverride = (voiceConfig.apiKey || "").trim().startsWith("gsk_");
-      return Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia && (serverHasGroq || hasGroqOverride));
+      return hasAudioSTT();
     }
 
     /**
@@ -1884,20 +2071,11 @@
     }
 
     /**
-     * Safely starts mic capture (silent MediaRecorder+Whisper on Groq, or Web Speech fallback).
+     * Safely starts deliberate Record -> Tick/Cancel capture.
      */
     function startMicSafe() {
       if (isListening || isSpeaking) return;
-      if (useSilentWhisperMic()) {
-        startSilentRecording();
-        return;
-      }
-      if (!recognition) return;
-      try {
-        recognition.start();
-      } catch {
-        // Ignore AlreadyStarted DOMException
-      }
+      startRecordingFlow();
     }
 
     let ttsPlaybackSeq = 0;
@@ -2253,19 +2431,85 @@
       return null;
     }
 
+    let latestRequestId = 0;
+
+    /**
+     * Shows an immediate 0ms inline loading spinner & status pill so teammates never see stale silence.
+     */
+    function showProcessingState(isAudio = false) {
+      const dict = uiStrings[currentLang];
+      const badge = document.getElementById("statusBadge");
+      const replyEl = document.getElementById("aiReply");
+      clearInterval(typingTimer);
+      if (badge) {
+        badge.textContent = dict.processingStatus;
+        badge.className = "status-pill listening";
+      }
+      if (replyEl) {
+        replyEl.classList.remove("typing");
+        replyEl.innerHTML = `<span class="spinner"></span> ${isAudio ? dict.analyzingText : dict.processingStatus}`;
+      }
+    }
+
+    /**
+     * Universal Number & Currency Parser: converts numeric digits, Tamil words,
+     * and Tanglish rupee phrases ("200 rubai", "rendu nooru rubai", "இருநூறு") into rupees.
+     */
+    function extractTamilTanglishAmount(text, fallback = 0) {
+      const s = String(text || "").toLowerCase().trim();
+      const digitMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:ரூபாய்|ரூபா|₹|rs\.?|rupees?|rubai|ruba)?/i);
+      if (digitMatch && parseFloat(digitMatch[1]) > 0) {
+        // Check if preceding context isn't just "1 kilo" when there's also a rupee number later
+        const rsMatch = s.match(/(?:₹|rs\.?\s*)(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:ரூபாய்|ரூபா|ரூபாய்க்கு|rubai|ruba|rupees?)/i);
+        if (rsMatch) return parseFloat(rsMatch[1] || rsMatch[2]);
+      }
+
+      const exactPhraseMap = [
+        [/ரெண்டாயிரம்|இரண்டாயிரம்|rendayiram|rendu\s*aayiram/i, 2000],
+        [/ஆயிரத்து?\s*ஐநூறு|aayirathu?\s*ainooru/i, 1500],
+        [/ஆயிரம்|aayiram/i, 1000],
+        [/தொள்ளாயிரம்|thollayiram/i, 900],
+        [/எண்ணூறு|ennooru/i, 800],
+        [/எழுநூறு|ezhunooru|elunooru/i, 700],
+        [/அறுநூறு|arunooru/i, 600],
+        [/ஐநூறு|அஞ்சு\s*நூறு|ainooru|anju\s*nooru/i, 500],
+        [/நானூறு|நாலு\s*நூறு|naanooru|naalu\s*nooru/i, 400],
+        [/முன்னூறு|மூணு\s*நூறு|munnooru|moonu\s*nooru/i, 300],
+        [/இருநூறு|இரண்டு\s*நூறு|ரெண்டு\s*நூறு|irunooru|rendu\s*nooru/i, 200],
+        [/நூற்று\s*ஐம்பது|நூத்தி\s*அம்பது|noothi\s*aimbathu|noothi\s*ambathu/i, 150],
+        [/நூறு|ஒரு\s*நூறு|nooru|oru\s*nooru/i, 100],
+        [/தொண்ணூறு|thonnooru/i, 90],
+        [/எண்பது|enbattu|enbathu/i, 80],
+        [/எழுபது|eluvathu|ezhuvathu/i, 70],
+        [/அறுபது|aruvathu/i, 60],
+        [/ஐம்பது|அம்பது|aimbathu|ambathu/i, 50],
+        [/நாற்பது|நாப்பது|naapathu/i, 40],
+        [/முப்பது|muppathu/i, 30],
+        [/இருபது|iruvathu/i, 20],
+        [/பத்து|pathu/i, 10]
+      ];
+      for (const [re, val] of exactPhraseMap) {
+        if (re.test(s)) return val;
+      }
+
+      if (digitMatch) return parseFloat(digitMatch[1]);
+      return fallback;
+    }
+
     function extractQty(segment, fallback) {
-      if (segment.includes("அரை") || segment.includes("arai")) return 0.5;
-      if (segment.includes("கால்") || segment.includes("kaal")) return 0.25;
-      if (segment.includes("முக்கால்") || segment.includes("mukaal")) return 0.75;
+      const s = String(segment || "").toLowerCase();
+      if (/அரை|arai|half/i.test(s)) return 0.5;
+      if (/முக்கால்|mukaal|three\s*quarter/i.test(s)) return 0.75;
+      if (/கால்|kaal|quarter/i.test(s)) return 0.25;
       const wordMap = [
-        [/ஒன்னு|ஒன்று|ஒரு/i, 1], [/ரெண்டு|இரண்டு/i, 2], [/மூணு|மூன்று/i, 3],
-        [/நாலு|நான்கு/i, 4], [/அஞ்சு|ஐந்து/i, 5], [/ஆறு/i, 6],
-        [/ஏழு/i, 7], [/எட்டு/i, 8], [/ஒன்பது/i, 9], [/பத்து/i, 10]
+        [/ஒன்னு|ஒன்று|ஒரு|onnu|one\b/i, 1], [/ரெண்டு|இரண்டு|rendu|two\b/i, 2], [/மூணு|மூன்று|moonu|three\b/i, 3],
+        [/நாலு|நான்கு|naalu|four\b/i, 4], [/அஞ்சு|ஐந்து|anju|five\b/i, 5], [/ஆறு|aaru|six\b/i, 6],
+        [/ஏழு|ezhu|elu|seven\b/i, 7], [/எட்டு|ettu|eight\b/i, 8], [/ஒன்பது|onbathu|nine\b/i, 9], [/பத்து|pathu|ten\b/i, 10]
       ];
       for (const [re, val] of wordMap) {
-        if (re.test(segment)) return val;
+        if (re.test(s)) return val;
       }
-      const m = segment.match(/(\d+(?:\.\d+)?)/);
+      const m = s.match(/(\d+(?:\.\d+)?)/);
       return m ? parseFloat(m[1]) : fallback;
     }
 
@@ -2408,6 +2652,65 @@
 
       // 1. Complete any pending multi-turn question immediately
       if (pendingContext) {
+        const isAmountReply = pendingContext.missingField === "amount" || /ரூபா|ரூபாய்|ruba|rubai|rupee|rs\.?|₹/i.test(lower);
+        const amt = isAmountReply ? extractTamilTanglishAmount(lower, 0) : 0;
+        if (isAmountReply && amt > 0) {
+          pushUndoSnapshot();
+          const ctxItem = Array.isArray(pendingContext.items) && pendingContext.items[0];
+          const itemName = (ctxItem && ctxItem.itemName) || (ctxItem && ctxItem.name) || "பொருள்";
+          const qty = (ctxItem && ctxItem.qty) || 1;
+          const unit = (ctxItem && ctxItem.unit) || "பீஸ்";
+          const custName = pendingContext.customerName
+            || (/முருகன்|murugan/i.test(lower) ? "முருகன்" : /செல்வம்|selvam/i.test(lower) ? "செல்வம்" : null);
+          const intent = pendingContext.intent || "SALE_CASH";
+          const isUdhaar = intent === "SALE_UDHAAR" || /கடன்|உதார்|udhaar|kadan/i.test(lower);
+          const isGpay = !isUdhaar && (intent === "SALE_GPAY" || /ஜிபே|gpay|upi/i.test(lower));
+          const mode = isUdhaar ? "UDHAAR" : isGpay ? "GPAY" : "CASH";
+          const key = matchItemAlias(itemName)
+            || Object.keys(state.inventory).find(k => state.inventory[k].name === itemName)
+            || ("dyn_" + itemName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, ""));
+          if (!state.inventory[key]) {
+            state.inventory[key] = { name: itemName, qty: 20, maxCap: 20, unit, price: +(amt / Math.max(1, qty)).toFixed(2), low: 5 };
+          }
+          state.inventory[key].qty = Math.max(0, +(state.inventory[key].qty - qty).toFixed(2));
+          state.todaySales += amt;
+          state.billCount += 1;
+          const finalCust = isUdhaar ? (custName || "வாடிக்கையாளர்") : custName;
+          if (isUdhaar) {
+            state.udhaar[finalCust] = (state.udhaar[finalCust] || 0) + amt;
+          }
+          const modeLabel = isUdhaar ? "கடன்" : isGpay ? "GPay" : "ரொக்கம்";
+          const prefix = finalCust ? `${finalCust} ${modeLabel}: ` : `${modeLabel}: `;
+          state.transactions.unshift({
+            desc: `${prefix}${itemName} (₹${amt})`,
+            customer: finalCust,
+            items: [{ itemName, qty, unit, unitPrice: +(amt / Math.max(1, qty)).toFixed(2), lineTotal: amt }],
+            paymentMode: mode,
+            type: isUdhaar ? "SALE_UDHAAR" : isGpay ? "SALE_GPAY" : "SALE_CASH",
+            amount: amt,
+            time: nowTime
+          });
+          pendingContext = null;
+          lastActionCompleted = true;
+          lastValidUtterance = "";
+          saveState();
+          playSaveChime();
+          switchTab(isUdhaar ? "kadan" : "home");
+          if (currentLang === "en") {
+            const locItem = localizeItemName(itemName);
+            speakTamil(
+              `Saved ₹${amt} ${isUdhaar ? "credit for " + (finalCust || "Customer") : mode} (${locItem}).`,
+              `Saved ${amt} rupees ${isUdhaar ? "credit for " + (finalCust || "Customer") : mode}.`
+            );
+          } else {
+            speakTamil(
+              `${finalCust ? finalCust + " — " : ""}${itemName} ₹${amt} ${modeLabel} கணக்குல எழுதிட்டேன் அண்ணாச்சி!`,
+              `${finalCust ? finalCust + "க்கு " : ""}${itemName}, மொத்தம் ${numberToTamilWords(amt)} ரூபாய் ${modeLabel} கணக்குல எழுதிட்டேங்க அண்ணாச்சி!`
+            );
+          }
+          return true;
+        }
+
         const matchedKey = matchItemAlias(lower);
         if (matchedKey && state.inventory[matchedKey]) {
           const item = state.inventory[matchedKey];
@@ -2575,6 +2878,37 @@
         }
       });
 
+      // Dynamic Unlisted Item Handler (e.g. "செவ்வாழை 200 ரூபாய்க்கு கடன் எழுது") — NEVER force-map onto starter items!
+      if (summaryParts.length === 0) {
+        const explicitRupees = extractTamilTanglishAmount(lower, 0);
+        const hasCurrencyCue = /ரூபா|ரூபாய்|ரூபாய்க்கு|rubai|ruba|rupee|rs\.?|₹/i.test(lower);
+        const hasSaleCue = hasCurrencyCue || /கடன்|உதார்|udhaar|kadan|ஜிபே|gpay|பில்|bill|வாங்கி|ரொக்கம்|cash|கிலோ|லிட்டர்|பாக்கெட்|கட்டு|kg|packet|litre/i.test(lower);
+        if (hasSaleCue && (explicitRupees > 0 || extractQty(lower, 0) > 0)) {
+          const cleanedName = cleanedText
+            .replace(/முருகன்|செல்வம்|murugan|selvam/gi, "")
+            .replace(/கடன்|உதார்|udhaar|kadan|ஜிபே|gpay|google\s*pay|upi|online|ரொக்கம்|cash/gi, "")
+            .replace(/எழுதுங்க|எழுது|போடுங்க|போடு|கொடுங்க|கொடு|வாங்கினாரு|வாங்கி|பில்|எடுத்துக்க|கணக்குல/gi, "")
+            .replace(/\d+(?:\.\d+)?\s*(?:ரூபாய்க்கு|ரூபாய்|ரூபா|rubai|ruba|rupees?|rs\.?|கிலோ|kg|லிட்டர்|litre|பாக்கெட்|packet|கட்டு)?/gi, "")
+            .replace(/(?:ரெண்டாயிரம்|ஆயிரம்|ஐநூறு|நானூறு|முன்னூறு|இருநூறு|நூறு|ஐம்பது|அம்பது|இருபது|பத்து|rendayiram|aayiram|ainooru|naanooru|munnooru|irunooru|rendu\s*nooru|nooru|aimbathu|iruvathu|pathu)/gi, "")
+            .replace(/₹|ரூபாய்க்கு|ரூபாய்|ரூபா|rubai|ruba|rupees?|rs\.?/gi, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          const itemTitle = cleanedName.length >= 2 ? cleanedName : (/செவ்வாழை|red\s*banana/i.test(lower) ? "செவ்வாழை" : "மளிகை பொருள்");
+          const q = !hasCurrencyCue ? extractQty(lower, 1) : 1;
+          const dynKey = "dyn_" + itemTitle.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, "");
+          const unitLabel = /கிலோ|kg/i.test(lower) ? "கிலோ" : /லிட்டர்|litre/i.test(lower) ? "லிட்டர்" : /பாக்கெட்|packet/i.test(lower) ? "பாக்கெட்" : "பீஸ்";
+          const totalAmt = explicitRupees > 0 ? explicitRupees : +(q * 20).toFixed(2);
+          const unitPrice = q > 0 ? +(totalAmt / q).toFixed(2) : totalAmt;
+          if (!state.inventory[dynKey]) {
+            state.inventory[dynKey] = { name: itemTitle, qty: 20, maxCap: 20, unit: unitLabel, price: unitPrice, low: 5 };
+          }
+          pendingMutations.push([dynKey, q]);
+          billTotal += totalAmt;
+          summaryParts.push(explicitRupees > 0 && q === 1 ? itemTitle : `${q} ${unitLabel} ${itemTitle}`);
+          lineItems.push({ itemName: itemTitle, qty: q, unit: unitLabel, unitPrice, lineTotal: totalAmt });
+        }
+      }
+
       if (billTotal > 0) {
         pushUndoSnapshot();
         pendingMutations.forEach(([k, q]) => {
@@ -2603,17 +2937,29 @@
           state.transactions.unshift({ desc: `${cName} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, customer: cName, items: lineItems, paymentMode: "UDHAAR", type: "SALE_UDHAAR", amount: billTotal, time: nowTime });
           saveState();
           switchTab("kadan");
-          speakTamil(`${cName} கடன் கணக்குல ₹${billTotal} எழுதிட்டேன் அண்ணாச்சி!`, `${cName}க்கு ${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் கடன் கணக்குல எழுதிட்டேங்க அண்ணாச்சி!`);
+          if (currentLang === "en") {
+            speakTamil(`${cName} — Added ₹${billTotal} credit to Kadan!`, `Added ${billTotal} rupees credit for ${cName}.`);
+          } else {
+            speakTamil(`${cName} கடன் கணக்குல ₹${billTotal} எழுதிட்டேன் அண்ணாச்சி!`, `${cName}க்கு ${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் கடன் கணக்குல எழுதிட்டேங்க அண்ணாச்சி!`);
+          }
         } else if (paymentMode === "GPAY") {
           state.transactions.unshift({ desc: `${custPrefix}GPay: ${summaryParts.join(", ")} (₹${billTotal})`, customer, items: lineItems, paymentMode: "GPAY", type: "SALE_GPAY", amount: billTotal, time: nowTime });
           saveState();
           switchTab("home");
-          speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ஜிபே கணக்குல ஏத்திட்டேன் அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ஜிபே கணக்குல ஏத்திட்டேங்க அண்ணாச்சி!`);
+          if (currentLang === "en") {
+            speakTamil(`${custPrefix}Added ₹${billTotal} via GPay!`, `Recorded ${billTotal} rupees via GPay.`);
+          } else {
+            speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ஜிபே கணக்குல ஏத்திட்டேன் அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ஜிபே கணக்குல ஏத்திட்டேங்க அண்ணாச்சி!`);
+          }
         } else {
           state.transactions.unshift({ desc: `${custPrefix}ரொக்கம்: ${summaryParts.join(", ")} (₹${billTotal})`, customer, items: lineItems, paymentMode: "CASH", type: "SALE_CASH", amount: billTotal, time: nowTime });
           saveState();
           switchTab("home");
-          speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`);
+          if (currentLang === "en") {
+            speakTamil(`${custPrefix}Billed ₹${billTotal} (Cash)!`, `Billed ${billTotal} rupees cash.`);
+          } else {
+            speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`);
+          }
         }
         return true;
       }
@@ -2682,15 +3028,69 @@
       );
     }
 
-    async function processCommand(spokenText) {
+    /**
+     * Builds the unified store + time + conversation context payload shared by /api/parse and /api/agent.
+     */
+    function buildAgentPayload(extra = {}) {
+      const now = new Date();
+      return {
+        ...extra,
+        targetLang: currentLang,
+        preferredProvider: activeProvider,
+        customPersona: voiceConfig.persona || "",
+        apiKeyOverride: voiceConfig.apiKey || "",
+        pendingContext,
+        chatHistory: chatHistory.slice(-2),
+        currentDateTime: {
+          date: now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+          time: now.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
+          dayOfWeek: now.toLocaleDateString("ta-IN", { timeZone: "Asia/Kolkata", weekday: "long" }),
+          timestampMs: Date.now()
+        },
+        uiState: {
+          activeTab,
+          isLedgerOpen: activeTab !== "home",
+          isVoiceMuted
+        },
+        shopState: {
+          inventory: Object.values(state.inventory).map(i => ({
+            name: i.name, price: i.price, stock: i.qty, unit: i.unit
+          })),
+          udhaarLedger: Object.entries(state.udhaar).map(([customer, balance]) => ({
+            customer, balance
+          })),
+          todaySales: state.todaySales,
+          recentTransactions: state.transactions.slice(0, 6)
+        }
+      };
+    }
+
+    /**
+     * Applies a structured response from either /api/parse or /api/agent cleanly.
+     */
+    function applyParsedAiResponse(parsed) {
+      if (parsed.rephrased_input) {
+        renderLiveHeard(parsed.rephrased_input);
+      }
+      pendingContext = parsed.needsFollowUp
+        ? { ...(parsed.pendingContext || { intent: parsed.intent }), expiresAt: Date.now() + 45000 }
+        : null;
+      executeMcpTools(parsed);
+    }
+
+    async function processCommand(spokenText, existingReqId = null) {
       let cleanedText = normalizePhoneticTranscript(deduplicateTranscript(spokenText));
       if (!cleanedText) return;
 
       // 1. Ignore accidental filler greetings ("hi", "hello") without erasing saved cut-off speech
       if (isAccidentalTrigger(cleanedText)) {
-        document.getElementById("statusBadge").textContent = "🎙️ சொல்லுங்க அண்ணாச்சி, கேட்கிறேன்...";
+        document.getElementById("statusBadge").textContent = currentLang === "en"
+          ? "🎙️ Go ahead Annachi, listening..."
+          : "🎙️ சொல்லுங்க அண்ணாச்சி, கேட்கிறேன்...";
         return;
       }
+
+      const reqId = existingReqId || ++latestRequestId;
 
       // 2. Continuity: Resume cut-off command OR auto-merge fragment within 15 seconds if prior bill didn't finish
       let payloadTranscript = cleanedText;
@@ -2710,7 +3110,7 @@
       pushChatHistory("user", cleanedText);
       const dict = uiStrings[currentLang];
       renderLiveHeard(cleanedText);
-      document.getElementById("statusBadge").textContent = dict.processingStatus;
+      showProcessingState(false);
 
       // Instant UI-only & Payment/Quantity Correction fast-path — grocery/stock intents go to LLM first
       const lower = cleanedText.toLowerCase().trim();
@@ -2719,7 +3119,7 @@
         correctLastBillQuantity(parseFloat(qtyFixMatch[1]));
         return;
       }
-      const hasAnyItem = /பொன்னி|அரிசி|rice|பருப்பு|dal|சர்க்கரை|sugar|எண்ணெய்|oil|கீரை|keerai|மேகி|maggi|பால்|milk|பிஸ்கட்|biscuit|முட்டை|egg|சோப்பு|soap/i.test(lower);
+      const hasAnyItem = /பொன்னி|அரிசி|rice|பருப்பு|dal|சர்க்கரை|sugar|எண்ணெய்|oil|கீரை|keerai|மேகி|maggi|பால்|milk|பிஸ்கட்|biscuit|முட்டை|egg|சோப்பு|soap|செவ்வாழை/i.test(lower);
       if (!hasAnyItem && /இல்ல\s*ஜிபே|ஜிபே\s*பண்ணி|gpay\s*(pannitaru|maathu|aanadhu|thaan)|ஜிபே\s*தான்|கடனா\s*மாத்து|udhaar\s*maathu|cash.?a\s*maathu|ரொக்கமா\s*மாத்து/i.test(lower)) {
         const flipMode = /ஜிபே|gpay|upi|online|phonepe|paytm/i.test(lower) ? "GPAY"
                        : /கடன்|உதார்|kadan|udhaar/i.test(lower) ? "UDHAAR"
@@ -2739,30 +3139,30 @@
       if (/கணக்கு திற|கணக்கு காட்டு|open ledger|show ledger|kanakku tab/i.test(lower)) {
         pendingContext = null;
         executeUiCommand("TAB_KANAKKU");
-        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலைத் திறந்துட்டேன்.");
+        speakTamil(currentLang === "en" ? "Opened the Kanakku ledger, Annachi." : "சரி அண்ணாச்சி, கணக்குப் பட்டியலைத் திறந்துட்டேன்.");
         return;
       }
       if (/ஸ்டாக் திற|ஸ்டாக் காட்டு|இருப்பு காட்டு|open stock|show stock|stock tab/i.test(lower) && !/எவ்வளவு|எவ்ளோ|பொன்னி|அரிசி|பருப்பு|சர்க்கரை|கீரை|எண்ணெய்/i.test(lower)) {
         pendingContext = null;
         executeUiCommand("TAB_STOCK");
-        speakTamil("சரி அண்ணாச்சி, ஸ்டாக் பட்டியலைத் திறந்துட்டேன்.");
+        speakTamil(currentLang === "en" ? "Opened the Stock list, Annachi." : "சரி அண்ணாச்சி, ஸ்டாக் பட்டியலைத் திறந்துட்டேன்.");
         return;
       }
       if (/முகப்பு|close ledger|close stock|go home|home tab|இதை மூடு/i.test(lower) || /^(close|மூடு|home)$/i.test(lower)) {
         pendingContext = null;
         executeUiCommand("TAB_HOME");
-        speakTamil("சரி அண்ணாச்சி, முகப்பு திரைக்கு வந்துட்டேன்.");
+        speakTamil(currentLang === "en" ? "Back on the Home screen, Annachi." : "சரி அண்ணாச்சி, முகப்பு திரைக்கு வந்துட்டேன்.");
         return;
       }
       if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) { executeUiCommand("STOP_SPEAKING"); return; }
       if (/switch to gemini|use gemini|gemini maathu|ஜெமினி மாத்து|ஜெமினி போடு/i.test(lower)) {
         executeUiCommand("SWITCH_PROVIDER_GEMINI");
-        speakTamil("சரி அண்ணாச்சி, ஜெமினி ஏஐக்கு மாத்திட்டேன்.");
+        speakTamil(currentLang === "en" ? "Switched AI provider to Gemini." : "சரி அண்ணாச்சி, ஜெமினி ஏஐக்கு மாத்திட்டேன்.");
         return;
       }
       if (/switch to groq|use groq|groq maathu|குரோக் மாத்து|குரோக் போடு/i.test(lower)) {
         executeUiCommand("SWITCH_PROVIDER_GROQ");
-        speakTamil("சரி அண்ணாச்சி, குரோக் ஏஐக்கு மாத்திட்டேன்.");
+        speakTamil(currentLang === "en" ? "Switched AI provider to Groq." : "சரி அண்ணாச்சி, குரோக் ஏஐக்கு மாத்திட்டேன்.");
         return;
       }
       if (/கடைசி\s*பில்(லை)?\s*நீக்கு|delete\s*last|தப்பா எழுதிட்டேன்|தப்பா போட்டேன்|தப்பா போட்டுட்டேன்|கடைசி பில் கேன்சல்|கடைசி கணக்கு கேன்சல்|கேன்சல் பண்ணு|last bill cancel|undo last/i.test(lower)) {
@@ -2772,11 +3172,12 @@
         return;
       }
 
-      // Discard stale pendingContext after 20s TTL or when user starts a brand-new full sentence
+      // Discard stale pendingContext after 45s TTL or when user starts a brand-new unrelated sentence
       if (pendingContext) {
         const isExpired = pendingContext.expiresAt && Date.now() > pendingContext.expiresAt;
+        const isAmountFollowUp = pendingContext.missingField === "amount" || /ரூபா|ரூபாய்|ruba|rubai|rupee|rs\.?|₹/i.test(lower);
         const wordCount = cleanedText.split(/\s+/).length;
-        const startsNewIntent = wordCount >= 3 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower);
+        const startsNewIntent = !isAmountFollowUp && (wordCount >= 3 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower));
         if (isExpired || startsNewIntent) {
           pendingContext = null;
         }
@@ -2784,60 +3185,32 @@
 
       // Primary NLP: router.js via /api/parse (Groq default, switchable to Gemini)
       try {
-        const now = new Date();
-        const payload = {
-          transcript: payloadTranscript,
-          targetLang: currentLang,
-          preferredProvider: activeProvider,
-          customPersona: voiceConfig.persona || "",
-          apiKeyOverride: voiceConfig.apiKey || "",
-          pendingContext,
-          chatHistory: chatHistory.slice(-2),
-          currentDateTime: {
-            date: now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
-            time: now.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }),
-            dayOfWeek: now.toLocaleDateString("ta-IN", { timeZone: "Asia/Kolkata", weekday: "long" }),
-            timestampMs: Date.now()
-          },
-          uiState: {
-            activeTab,
-            isLedgerOpen: activeTab !== "home",
-            isVoiceMuted
-          },
-          shopState: {
-            inventory: Object.values(state.inventory).map(i => ({
-              name: i.name, price: i.price, stock: i.qty, unit: i.unit
-            })),
-            udhaarLedger: Object.entries(state.udhaar).map(([customer, balance]) => ({
-              customer, balance
-            })),
-            todaySales: state.todaySales,
-            recentTransactions: state.transactions.slice(0, 6)
-          }
-        };
-
         const res = await fetch("/api/parse", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(buildAgentPayload({ transcript: payloadTranscript }))
         });
+        if (reqId !== latestRequestId) return;
 
         if (res.ok) {
           const data = await res.json();
+          if (reqId !== latestRequestId) return;
           if (data.ok && data.parsed) {
-            pendingContext = data.parsed.needsFollowUp
-              ? { ...(data.parsed.pendingContext || { intent: data.parsed.intent }), expiresAt: Date.now() + 20000 }
-              : null;
-            executeMcpTools(data.parsed);
+            applyParsedAiResponse(data.parsed);
             return;
           }
           if (data.reason === "KEY_NOT_SET") {
-            document.getElementById("statusBadge").textContent = "Key Not Set • Offline Tamil";
+            document.getElementById("statusBadge").textContent = currentLang === "en"
+              ? "Key Not Set • Offline English"
+              : "Key Not Set • Offline Tamil";
           }
         }
       } catch (err) {
+        if (reqId !== latestRequestId) return;
         console.warn("Serverless /api/parse unavailable (falling back to offline engine):", err);
       }
+
+      if (reqId !== latestRequestId) return;
 
       // Offline / Zero-Key Fallback Engine
       if (tryLocalFastPath(cleanedText)) {
@@ -2845,7 +3218,11 @@
       }
 
       pendingContext = null;
-      speakTamil(`மன்னிக்கவும் அண்ணாச்சி, "${cleanedText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`);
+      speakTamil(
+        currentLang === "en"
+          ? `Sorry Annachi, I didn't catch "${cleanedText}". Please say the item name and quantity or amount clearly.`
+          : `மன்னிக்கவும் அண்ணாச்சி, "${cleanedText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`
+      );
     }
 
     /**
@@ -3055,144 +3432,246 @@
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
-    // Dual-Mode Speech Capture:
-    // 1) Primary (Beep-Free on Mobile & Desktop): MediaRecorder + Web Audio VAD -> /api/transcribe (Groq Whisper)
-    // 2) Zero-Key Fallback: Web Speech API without restart beep loops
+    // Dual-Mode Beep-Free Record -> Tick (✓) / Cancel (✕) Capture:
+    // 1) Primary (Beep-Free on Mobile & Desktop): MediaRecorder -> ✓ Tick -> /api/agent (Gemini 2.5 Flash audio / Groq Whisper)
+    // 2) Zero-Key Fallback: Web Speech API populates fallbackTranscript when !hasAudioSTT()
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
     let fullTranscriptBuffer = "";
-    let silenceTimer = null;
-    let isManualStop = false;
+    let recRecognitionText = "";
+    let recordingCancelled = false;
+    let recTimerInterval = null;
+    let recStartedAt = 0;
 
     let silentMediaRecorder = null;
     let silentMediaStream = null;
     let silentAudioChunks = [];
-    let silentVadCtx = null;
-    let silentVadRaf = null;
+    let recAudioMime = "audio/webm";
+    let resolveMediaStop = null;
+    let resolveRecStop = null;
 
-    function stopActiveVoiceCapture() {
-      if (silentVadRaf) { cancelAnimationFrame(silentVadRaf); silentVadRaf = null; }
-      if (silentMediaRecorder && silentMediaRecorder.state !== "inactive") {
-        try { silentMediaRecorder.stop(); } catch {}
-      }
-      if (recognition && isListening) {
-        try { recognition.stop(); } catch {}
+    function formatRecTime(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    }
+
+    function showRecordBar(show) {
+      const bar = document.getElementById("recordBar");
+      const row = document.getElementById("micActionRow");
+      const timerEl = document.getElementById("recTimer");
+      clearInterval(recTimerInterval);
+      if (bar) bar.classList.toggle("active", show);
+      if (row) row.style.display = show ? "none" : "flex";
+      if (show) {
+        recStartedAt = Date.now();
+        if (timerEl) timerEl.textContent = "0:00";
+        recTimerInterval = setInterval(() => {
+          if (timerEl) timerEl.textContent = formatRecTime(Date.now() - recStartedAt);
+        }, 250);
       }
     }
 
-    async function startSilentRecording() {
-      if (isListening || isSpeaking) return;
-      const dict = uiStrings[currentLang];
-      try {
-        if (!silentMediaStream) {
-          silentMediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-          });
-        }
-        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
-                       : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4"
-                       : "audio/webm";
-        silentAudioChunks = [];
-        silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType });
+    function stopActiveVoiceCapture() {
+      recordingCancelled = true;
+      isListening = false;
+      clearInterval(recTimerInterval);
+      showRecordBar(false);
+      if (silentMediaRecorder && silentMediaRecorder.state !== "inactive") {
+        try { silentMediaRecorder.stop(); } catch {}
+      }
+      if (recognition) {
+        try { recognition.stop(); } catch {}
+      }
+      stopListening();
+    }
 
-        isListening = true;
-        isManualStop = false;
-        document.getElementById("micBtn")?.classList.add("listening");
-        document.getElementById("micLabel").textContent = dict.micListening;
-        const badge = document.getElementById("statusBadge");
+    async function startRecordingFlow() {
+      if (isListening) return;
+      unlockAudioContext();
+      ttsPlaybackSeq++;
+      clearTimeout(autoMicTimer);
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+
+      // Close keyboard bar if open while recording
+      document.getElementById("kbdInputBar")?.classList.remove("open");
+      document.getElementById("kbdToggleBtn")?.classList.remove("active");
+
+      const dict = uiStrings[currentLang];
+      recordingCancelled = false;
+      isListening = true;
+      fullTranscriptBuffer = "";
+      recRecognitionText = "";
+      silentAudioChunks = [];
+      resolveMediaStop = null;
+      resolveRecStop = null;
+
+      showRecordBar(true);
+      document.getElementById("micBtn")?.classList.add("listening");
+      document.getElementById("micLabel").textContent = dict.micListening;
+      const badge = document.getElementById("statusBadge");
+      if (badge) {
         badge.textContent = dict.listeningStatus;
         badge.className = "status-pill listening";
+      }
 
-        // Silent Web Audio VAD: detects speech onset and auto-stops after 950ms quiet (zero Google beeps!)
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          try {
-            silentVadCtx = new AC();
-            const src = silentVadCtx.createMediaStreamSource(silentMediaStream);
-            const analyser = silentVadCtx.createAnalyser();
-            analyser.fftSize = 512;
-            src.connect(analyser);
-            const buf = new Uint8Array(analyser.fftSize);
-            let heardVoice = false;
-            let lastLoudAt = Date.now();
-            const startedAt = Date.now();
-
-            const tickVad = () => {
-              if (!isListening || !silentMediaRecorder || silentMediaRecorder.state !== "recording") return;
-              analyser.getByteTimeDomainData(buf);
-              let sumSq = 0;
-              for (let i = 0; i < buf.length; i++) {
-                const v = (buf[i] - 128) / 128;
-                sumSq += v * v;
-              }
-              const rms = Math.sqrt(sumSq / buf.length);
-              if (rms > 0.025) {
-                heardVoice = true;
-                lastLoudAt = Date.now();
-              }
-              const now = Date.now();
-              if (!walkieHoldActive && heardVoice && now - lastLoudAt > 1400) {
-                stopActiveVoiceCapture();
-                return;
-              }
-              if (!walkieHoldActive && !heardVoice && now - startedAt > 7500) {
-                stopActiveVoiceCapture();
-                return;
-              }
-              silentVadRaf = requestAnimationFrame(tickVad);
-            };
-            silentVadRaf = requestAnimationFrame(tickVad);
-          } catch {}
-        }
-
-        silentMediaRecorder.ondataavailable = e => {
-          if (e.data && e.data.size > 0) silentAudioChunks.push(e.data);
-        };
-
-        silentMediaRecorder.onstop = async () => {
-          if (silentVadRaf) { cancelAnimationFrame(silentVadRaf); silentVadRaf = null; }
-          if (silentVadCtx) { silentVadCtx.close().catch(() => {}); silentVadCtx = null; }
-          stopListening();
-
-          const blob = new Blob(silentAudioChunks, { type: mimeType });
-          if (blob.size < 600) return;
-
-          document.getElementById("statusBadge").textContent = dict.processingStatus;
-          try {
-            const base64 = await new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(String(reader.result || "").split(",")[1] || "");
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
+      let mediaStarted = false;
+      if (window.MediaRecorder && navigator.mediaDevices?.getUserMedia) {
+        try {
+          if (!silentMediaStream) {
+            silentMediaStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
             });
-            const res = await fetch("/api/transcribe", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                audioBase64: base64,
-                mimeType,
-                targetLang: currentLang,
-                apiKeyOverride: voiceConfig.apiKey || ""
-              })
-            });
-            const data = await res.json();
-            if (data.ok && data.text) {
-              processCommand(data.text);
-            } else {
-              document.getElementById("statusBadge").textContent = dict.readyStatus;
-            }
-          } catch {
-            document.getElementById("statusBadge").textContent = dict.readyStatus;
           }
-        };
-
-        silentMediaRecorder.start(200);
-      } catch {
-        stopListening();
-        if (recognition) {
-          try { recognition.start(); } catch {}
+          recAudioMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
+                       : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4"
+                       : "audio/webm";
+          silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType: recAudioMime });
+          silentMediaRecorder.ondataavailable = e => {
+            if (e.data && e.data.size > 0) silentAudioChunks.push(e.data);
+          };
+          silentMediaRecorder.onstop = () => {
+            const blob = new Blob(silentAudioChunks, { type: recAudioMime });
+            const cb = resolveMediaStop;
+            resolveMediaStop = null;
+            if (cb) cb(blob);
+          };
+          silentMediaRecorder.start(200);
+          mediaStarted = true;
+        } catch (err) {
+          console.warn("MediaRecorder capture unavailable:", err);
         }
+      }
+
+      // Only invoke browser SpeechRecognition in zero-key offline mode (keeps mobile 100% beep-free when AI audio STT is active!)
+      let recStarted = false;
+      if (recognition && (!hasAudioSTT() || !mediaStarted)) {
+        try {
+          recognition.lang = currentLang === "en" ? "en-IN" : "ta-IN";
+          recognition.start();
+          recStarted = true;
+        } catch {}
+      }
+
+      if (!mediaStarted && !recStarted) {
+        cancelRecording();
+        speakTamil(
+          currentLang === "en"
+            ? "Mic access unavailable, Annachi. Tap ⌨️ beside the mic to type."
+            : "இந்த பிரவுசரில் மைக் அனுமதி இல்லை அண்ணாச்சி. பக்கத்துல உள்ள ⌨️ பட்டனை அழுத்தி தட்டச்சு பண்ணுங்க."
+        );
+      }
+    }
+
+    function cancelRecording() {
+      const dict = uiStrings[currentLang];
+      stopActiveVoiceCapture();
+      const badge = document.getElementById("statusBadge");
+      if (badge) {
+        badge.textContent = dict.readyStatus;
+        badge.className = "status-pill";
+      }
+    }
+
+    async function confirmRecordingTick() {
+      if (!isListening) return;
+      const dict = uiStrings[currentLang];
+      recordingCancelled = false;
+      isListening = false;
+      clearInterval(recTimerInterval);
+      showRecordBar(false);
+      stopListening();
+
+      const reqId = ++latestRequestId;
+      showProcessingState(hasAudioSTT());
+
+      const mediaWait = (silentMediaRecorder && silentMediaRecorder.state !== "inactive")
+        ? new Promise(res => {
+            resolveMediaStop = res;
+            try { silentMediaRecorder.stop(); } catch { res(new Blob(silentAudioChunks, { type: recAudioMime })); }
+            setTimeout(() => res(new Blob(silentAudioChunks, { type: recAudioMime })), 400);
+          })
+        : Promise.resolve(null);
+
+      const recWait = (recognition && !hasAudioSTT())
+        ? new Promise(res => {
+            resolveRecStop = res;
+            try { recognition.stop(); } catch { res(); }
+            setTimeout(res, 250);
+          })
+        : Promise.resolve();
+
+      const [audioBlob] = await Promise.all([mediaWait, recWait]);
+      if (recordingCancelled || reqId !== latestRequestId) return;
+
+      const fallbackText = deduplicateTranscript(recRecognitionText || fullTranscriptBuffer);
+      recRecognitionText = "";
+      fullTranscriptBuffer = "";
+
+      if (audioBlob && audioBlob.size >= 500 && hasAudioSTT()) {
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || "").split(",")[1] || "");
+            reader.onerror = reject;
+            reader.readAsDataURL(audioBlob);
+          });
+          if (reqId !== latestRequestId) return;
+
+          const res = await fetch("/api/agent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(buildAgentPayload({
+              audioBase64: base64,
+              mimeType: recAudioMime,
+              fallbackTranscript: fallbackText
+            }))
+          });
+          if (reqId !== latestRequestId) return;
+
+          const data = res.ok ? await res.json() : await res.json().catch(() => null);
+          if (reqId !== latestRequestId) return;
+
+          if (data && data.ok && data.parsed) {
+            const cleanHeard = data.parsed.rephrased_input || data.transcript || fallbackText;
+            if (cleanHeard) {
+              renderLiveHeard(cleanHeard);
+              pushChatHistory("user", cleanHeard);
+            }
+            applyParsedAiResponse(data.parsed);
+            return;
+          }
+          if (data && data.reason === "KEY_NOT_SET") {
+            const badge = document.getElementById("statusBadge");
+            if (badge) {
+              badge.textContent = currentLang === "en" ? "Key Not Set • Offline English" : "Key Not Set • Offline Tamil";
+            }
+          }
+        } catch (err) {
+          if (reqId !== latestRequestId) return;
+          console.warn("/api/agent failed:", err);
+        }
+      }
+
+      if (fallbackText) {
+        await processCommand(fallbackText, reqId);
+        return;
+      }
+
+      const badge = document.getElementById("statusBadge");
+      const replyEl = document.getElementById("aiReply");
+      if (badge) {
+        badge.textContent = dict.readyStatus;
+        badge.className = "status-pill";
+      }
+      if (replyEl) {
+        replyEl.innerHTML = currentLang === "en"
+          ? "Didn't catch the audio, Annachi. Please tap Mic and speak again or use ⌨️."
+          : "ஆடியோ சரியா கேட்கல அண்ணாச்சி. மறுபடியும் மைக் தட்டி பேசுங்க அல்லது ⌨️ பயன்படுத்துங்க.";
       }
     }
 
@@ -3202,131 +3681,61 @@
       recognition.interimResults = true;
       recognition.continuous = true;
 
-      recognition.onstart = () => {
-        const dict = uiStrings[currentLang];
-        isListening = true;
-        document.getElementById("micBtn")?.classList.add("listening");
-        document.getElementById("micLabel").textContent = dict.micListening;
-        const badge = document.getElementById("statusBadge");
-        badge.textContent = dict.listeningStatus;
-        badge.className = "status-pill listening";
-      };
-
       recognition.onresult = (event) => {
-        clearTimeout(silenceTimer);
+        if (!isListening || recordingCancelled) return;
         let interimTranscript = "";
-        let lowConf = false;
-
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const resObj = event.results[i];
           const chunk = deduplicateTranscript(resObj[0].transcript);
           if (!chunk) continue;
-          if (typeof resObj[0].confidence === "number" && resObj[0].confidence > 0 && resObj[0].confidence < 0.65) {
-            lowConf = true;
-          }
           if (resObj.isFinal) {
             fullTranscriptBuffer = deduplicateTranscript(`${fullTranscriptBuffer} ${chunk}`);
           } else {
             interimTranscript = `${interimTranscript} ${chunk}`.trim();
           }
         }
-
-        const liveDisplay = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
-        if (liveDisplay) {
-          renderLiveHeard(liveDisplay);
-        }
-
-        // Hold-to-talk keeps mic open until release; tap uses 2.0s grace period for counting/weighing pauses
-        if (!walkieHoldActive) {
-          silenceTimer = setTimeout(() => {
-            isManualStop = true;
-            try { recognition.stop(); } catch {}
-          }, lowConf ? 2200 : 1250);
-        }
+        recRecognitionText = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
+        if (recRecognitionText) renderLiveHeard(recRecognitionText);
       };
 
       recognition.onerror = () => {
-        clearTimeout(silenceTimer);
-        stopListening();
+        if (resolveRecStop) { const cb = resolveRecStop; resolveRecStop = null; cb(); }
       };
 
       recognition.onend = () => {
-        clearTimeout(silenceTimer);
-        const finalSentence = deduplicateTranscript(fullTranscriptBuffer);
-        fullTranscriptBuffer = "";
-        isManualStop = false;
-        stopListening();
-
-        if (finalSentence) {
-          processCommand(finalSentence);
+        if (recRecognitionText) {
+          fullTranscriptBuffer = deduplicateTranscript(recRecognitionText);
         }
+        if (resolveRecStop) { const cb = resolveRecStop; resolveRecStop = null; cb(); }
       };
     }
-
-    let walkieHoldActive = false;
-    let walkieHoldTimer = null;
 
     function stopListening() {
       const dict = uiStrings[currentLang];
       isListening = false;
-      walkieHoldActive = false;
-      clearTimeout(walkieHoldTimer);
       document.getElementById("micBtn")?.classList.remove("listening");
       document.getElementById("micLabel").textContent = dict.micSpeak;
     }
 
     function toggleMic() {
       unlockAudioContext();
-      if (!useSilentWhisperMic() && !recognition) {
-        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. பக்கத்துல உள்ள ⌨️ பட்டனை அழுத்தி தட்டச்சு பண்ணுங்க.");
+      if (!window.MediaRecorder && !recognition) {
+        speakTamil(
+          currentLang === "en"
+            ? "Mic is unavailable in this browser, Annachi. Tap ⌨️ beside the mic to type."
+            : "இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. பக்கத்துல உள்ள ⌨️ பட்டனை அழுத்தி தட்டச்சு பண்ணுங்க."
+        );
         return;
       }
       if (isListening) {
-        clearTimeout(silenceTimer);
-        clearTimeout(autoMicTimer);
-        liveSessionActive = false;
-        isManualStop = true;
-        stopActiveVoiceCapture();
+        confirmRecordingTick();
       } else {
         liveSessionActive = alwaysLive;
-        isManualStop = false;
-        fullTranscriptBuffer = "";
-        ttsPlaybackSeq++;
-        clearTimeout(autoMicTimer);
-        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-        isSpeaking = false;
-        startMicSafe();
+        startRecordingFlow();
       }
     }
 
-    const micBtnEl = document.getElementById("micBtn");
-    if (micBtnEl) {
-      micBtnEl.addEventListener("pointerdown", () => {
-        clearTimeout(walkieHoldTimer);
-        walkieHoldTimer = setTimeout(() => {
-          if (!isListening) {
-            walkieHoldActive = true;
-            toggleMic();
-          } else {
-            walkieHoldActive = true;
-          }
-        }, 420);
-      });
-      ["pointerup", "pointercancel"].forEach(evt => {
-        micBtnEl.addEventListener(evt, () => {
-          clearTimeout(walkieHoldTimer);
-          if (walkieHoldActive && isListening) {
-            walkieHoldActive = false;
-            stopActiveVoiceCapture();
-          }
-        });
-      });
-      micBtnEl.addEventListener("click", () => {
-        if (walkieHoldActive) { walkieHoldActive = false; return; }
-        toggleMic();
-      });
-    }
+    document.getElementById("micBtn")?.addEventListener("click", () => toggleMic());
     document.getElementById("replayBtn")?.addEventListener("click", () => speakTamil(lastTamilReply));
     document.getElementById("kbdInput")?.addEventListener("keydown", e => {
       if (e.key === "Enter") {
@@ -3421,19 +3830,22 @@
       renderLedger();
       renderConversations();
 
-      // Check server key & Groq Whisper availability on boot
+      // Check server key & audio STT availability on boot
       const keyBadge = document.getElementById("keyBadge");
       fetch("/api/health")
         .then(r => r.ok ? r.json() : null)
         .then(h => {
           serverHasGroq = Boolean(h && h.hasGroqKey);
+          serverHasAudioSTT = Boolean(h && (h.hasAudioSTT || h.hasGroqKey || h.hasGeminiKey));
           const hasAnyKey = (h && h.hasServerKey) || Boolean(voiceConfig.apiKey);
           if (keyBadge) {
             keyBadge.textContent = hasAnyKey ? "🟢 AI Live" : "Key Not Set";
             keyBadge.classList.toggle("connected", hasAnyKey);
           }
           if (h && !hasAnyKey) {
-            document.getElementById("statusBadge").textContent = "Key Not Set • Offline Tamil";
+            document.getElementById("statusBadge").textContent = currentLang === "en"
+              ? "Key Not Set • Offline English"
+              : "Key Not Set • Offline Tamil";
           }
         })
         .catch(() => {});

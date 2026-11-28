@@ -7,6 +7,7 @@ import ttsHandler from "./api/tts.js";
 import conversationHandler from "./api/conversation.js";
 import healthHandler from "./api/health.js";
 import transcribeHandler from "./api/transcribe.js";
+import agentHandler from "./api/agent.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -34,6 +35,8 @@ app.get(["/", "/admin"], (_req, res) => {
 app.get("/api/health", (req, res) => healthHandler(req, res));
 
 app.post("/api/transcribe", (req, res) => transcribeHandler(req, res));
+
+app.post("/api/agent", (req, res) => agentHandler(req, res));
 
 app.get("/api/state", (_req, res) => {
   try {
