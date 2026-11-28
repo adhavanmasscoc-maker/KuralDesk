@@ -1,14 +1,14 @@
 /**
  * KuralDesk AI — Multi-Provider LLM Router (Groq Default + Switchable Gemini)
  *
- * Default provider: "groq" (openai/gpt-oss-120b with reasoning_effort: "low")
+ * Default provider: "groq" (openai/gpt-oss-120b with reasoning_effort: "medium")
  * Switchable at runtime via voice ("switch to gemini" / "switch to groq") or /admin studio.
  */
 
 export const DEFAULT_PROVIDER = "groq";
 
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
 async function callGroq({ systemPrompt, userContext, apiKey }) {
   if (!apiKey) throw new Error("GROQ_KEY_NOT_SET");
@@ -18,8 +18,8 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
     try {
       const payload = {
         model,
-        temperature: 0.2,
-        max_tokens: 900,
+        temperature: 0.15,
+        max_tokens: 450,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -27,7 +27,7 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
         ]
       };
       if (model.startsWith("openai/gpt-oss")) {
-        payload.reasoning_effort = "low";
+        payload.reasoning_effort = "medium";
       }
 
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -67,9 +67,9 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
     try {
       const genConfig = {
         responseMimeType: "application/json",
-        temperature: 0.25
+        temperature: 0.15
       };
-      if (model === "gemini-2.5-flash") {
+      if (model.includes("flash")) {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
