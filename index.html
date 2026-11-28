@@ -371,6 +371,7 @@
     }
     .tag-kadan { background: #DC2626; }
     .tag-cash  { background: #16A34A; }
+    .tag-gpay  { background: #2563EB; }
     .tag-stock { background: #0D9488; }
 
     .tx-amt {
@@ -1522,12 +1523,15 @@
       const lowItems = invArr.filter(i => i.qty <= i.low || getPct(i) <= 25);
       const okCount = invArr.length - lowItems.length;
 
-      // Compute cash vs credit totals cleanly
+      // Compute 3-way Cash / GPay / Kadan totals cleanly
       const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + Number(b), 0);
       const creditSalesSum = state.transactions
-        .filter(tx => tx.type === "SALE_UDHAAR" || /கடன்/.test(tx.desc || ""))
+        .filter(tx => tx.paymentMode === "UDHAAR" || tx.type === "SALE_UDHAAR" || (/கடன்/.test(tx.desc || "") && tx.paymentMode !== "CASH" && tx.paymentMode !== "GPAY"))
         .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
-      const cashSalesSum = Math.max(0, state.todaySales - creditSalesSum);
+      const gpaySalesSum = state.transactions
+        .filter(tx => tx.paymentMode === "GPAY" || tx.type === "SALE_GPAY")
+        .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+      const cashSalesSum = Math.max(0, state.todaySales - creditSalesSum - gpaySalesSum);
 
       const salesFormatted = `₹${Number(state.todaySales).toLocaleString("en-IN")}`;
       const heroTotal = document.getElementById("heroTotal");
@@ -1538,7 +1542,7 @@
       if (heroTotal) heroTotal.textContent = salesFormatted;
       if (heroCount) heroCount.textContent = currentLang === "en" ? `${state.billCount} Sales` : `${state.billCount} விற்பனைகள்`;
       if (heroSplit) {
-        heroSplit.textContent = `ரொக்கம் (Cash): ₹${cashSalesSum.toLocaleString("en-IN")} • கடன் (Credit): ₹${creditSalesSum.toLocaleString("en-IN")}`;
+        heroSplit.textContent = `💵 Cash: ₹${cashSalesSum.toLocaleString("en-IN")} | 📱 GPay: ₹${gpaySalesSum.toLocaleString("en-IN")} | 📒 கடன்: ₹${creditSalesSum.toLocaleString("en-IN")}`;
       }
       if (heroLowAlert) {
         if (lowItems.length) {
@@ -1567,18 +1571,21 @@
         document.getElementById("kadanBannerVal").textContent = `₹${totalUdhaar.toLocaleString("en-IN")}`;
       }
 
-      // Render Home Screen Transaction Cards (matching screenshot layout + 10s Undo strip)
+      // Render Home Screen Transaction Cards (with Cash / GPay / Kadan pills + 10s Undo strip)
       const homeCardsEl = document.getElementById("homeTxCards");
       if (homeCardsEl) {
         homeCardsEl.innerHTML = state.transactions.length
           ? state.transactions.slice(0, 8).map((tx, idx) => {
-              const isKadan = tx.type === "SALE_UDHAAR" || /கடன்/.test(tx.desc || "");
+              const mode = tx.paymentMode || (tx.type === "SALE_UDHAAR" ? "UDHAAR" : tx.type === "SALE_GPAY" ? "GPAY" : null);
+              const isKadan = mode === "UDHAAR" || (!mode && /கடன்/.test(tx.desc || ""));
+              const isGpay = mode === "GPAY";
               const isRestock = tx.type === "ADD_STOCK" || tx.type === "UDHAAR_PAID" || /வரவு/.test(tx.desc || "");
-              const tagClass = isKadan ? "tag-kadan" : isRestock ? "tag-stock" : "tag-cash";
+              const tagClass = isKadan ? "tag-kadan" : isGpay ? "tag-gpay" : isRestock ? "tag-stock" : "tag-cash";
               const tagText = isKadan ? (currentLang === "en" ? "Credit" : "கடன்")
+                            : isGpay ? "📱 GPay"
                             : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
                             : (currentLang === "en" ? "Cash" : "ரொக்கம்");
-              const title = tx.customer || (isRestock ? "ஸ்டாக் வரவு" : "ரொக்க விற்பனை");
+              const title = tx.customer || (isRestock ? "ஸ்டாக் வரவு" : isGpay ? "GPay விற்பனை" : "ரொக்க விற்பனை");
               const itemsText = Array.isArray(tx.items) && tx.items.length
                 ? tx.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
                 : tx.desc;
@@ -2372,50 +2379,98 @@
         return true;
       }
 
-      // 5. Direct Single/Multi-Item Sale (skip if customer paid back udhaar -> let Gemini handle UDHAAR_PAID)
-      if (/kuduthutan|paid|clear|கொடுத்துட்டான்|தந்துட்டான்/i.test(lower)) {
+      // 5. Instant Payment Mode Switch on last bill (e.g. "இல்ல ஜிபே பண்ணிட்டாரு", "கடனா மாத்து")
+      const hasItemKeywords = /பொன்னி|அரிசி|rice|பருப்பு|dal|சர்க்கரை|sugar|எண்ணெய்|oil|கீரை|keerai|மேகி|maggi|பால்|milk|பிஸ்கட்|biscuit|முட்டை|egg|சோப்பு|soap/i.test(lower);
+      if (!hasItemKeywords && /இல்ல\s*ஜிபே|ஜிபே\s*பண்ணி|gpay\s*(pannitaru|maathu|aanadhu|thaan)|ஜிபே\s*தான்|கடனா\s*மாத்து|udhaar\s*maathu|cash.?a\s*maathu|ரொக்கமா\s*மாத்து|மாத்து/i.test(lower)) {
+        const newMode = /ஜிபே|gpay|upi|online|phonepe|paytm/i.test(lower) ? "GPAY"
+                      : /கடன்|உதார்|kadan|udhaar/i.test(lower) ? "UDHAAR"
+                      : /ரொக்கம்|cash|காசு/i.test(lower) ? "CASH"
+                      : null;
+        if (newMode) {
+          const custOverride = /முருகன்|murugan/i.test(lower) ? "முருகன்"
+                             : /செல்வம்|selvam/i.test(lower) ? "செல்வம்" : null;
+          changeLastPaymentMode(newMode, custOverride);
+          return true;
+        }
+      }
+
+      // 6. Direct Single/Multi-Item Sale (skip if customer paid back udhaar -> let LLM handle UDHAAR_PAID)
+      if (/kuduthutan|paid\s*back|கடன்\s*கொடுத்து|கட்டிட்டாரு|தந்துட்டாரு/i.test(lower)) {
         return false;
       }
 
       let billTotal = 0;
       const summaryParts = [];
+      const lineItems = [];
       const pendingMutations = [];
+
+      const dynamicCatalog = [
+        { re: /மேகி|maggi/i, key: "maggi", name: "மேகி பாக்கெட்", unit: "பாக்கெட்", price: 14, def: 1 },
+        { re: /பால்|milk/i, key: "milk", name: "பால்", unit: "பாக்கெட்", price: 30, def: 1 },
+        { re: /பிஸ்கட்|biscuit/i, key: "biscuit", name: "பிஸ்கட்", unit: "பாக்கெட்", price: 10, def: 1 },
+        { re: /முட்டை|egg/i, key: "egg", name: "முட்டை", unit: "எண்", price: 7, def: 2 },
+        { re: /சோப்பு|soap/i, key: "soap", name: "சோப்பு", unit: "பீஸ்", price: 35, def: 1 }
+      ];
 
       if (/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i.test(lower)) {
         const seg = lower.split(/பொன்னி|அரிசி|rice|ரைஸ்|ponni/i)[0];
-        const q = extractQty(seg, 1);
+        const q = extractQty(seg.split(",").pop(), 1);
         pendingMutations.push(["ponni_rice", q]);
-        billTotal += q * state.inventory.ponni_rice.price;
+        const lp = +(q * state.inventory.ponni_rice.price).toFixed(2);
+        billTotal += lp;
         summaryParts.push(`${q} கிலோ பொன்னி அரிசி`);
+        lineItems.push({ itemName: "பொன்னி அரிசி", qty: q, unit: "கிலோ", unitPrice: state.inventory.ponni_rice.price, lineTotal: lp });
       }
       if (/பருப்பு|துவரம்|dal|dhal|toor/i.test(lower)) {
         const raw = lower.split(/பருப்பு|துவரம்|dal|dhal|toor/i)[0];
         const q = extractQty(raw.split(",").pop(), 0.5);
         pendingMutations.push(["toor_dal", q]);
-        billTotal += q * state.inventory.toor_dal.price;
+        const lp = +(q * state.inventory.toor_dal.price).toFixed(2);
+        billTotal += lp;
         summaryParts.push(`${q} கிலோ துவரம் பருப்பு`);
+        lineItems.push({ itemName: "துவரம் பருப்பு", qty: q, unit: "கிலோ", unitPrice: state.inventory.toor_dal.price, lineTotal: lp });
       }
       if (/சர்க்கரை|சுகர்|சீனி|sugar/i.test(lower)) {
         const raw = lower.split(/சர்க்கரை|சுகர்|சீனி|sugar/i)[0];
         const q = extractQty(raw.split(",").pop(), 1);
         pendingMutations.push(["sugar", q]);
-        billTotal += q * state.inventory.sugar.price;
+        const lp = +(q * state.inventory.sugar.price).toFixed(2);
+        billTotal += lp;
         summaryParts.push(`${q} கிலோ சர்க்கரை`);
+        lineItems.push({ itemName: "சர்க்கரை", qty: q, unit: "கிலோ", unitPrice: state.inventory.sugar.price, lineTotal: lp });
       }
       if (/எண்ணெய்|ஆயில்|oil/i.test(lower)) {
         const raw = lower.split(/எண்ணெய்|ஆயில்|oil/i)[0];
         const q = extractQty(raw.split(",").pop(), 1);
         pendingMutations.push(["oil", q]);
-        billTotal += q * state.inventory.oil.price;
+        const lp = +(q * state.inventory.oil.price).toFixed(2);
+        billTotal += lp;
         summaryParts.push(`${q} லிட்டர் சமையல் எண்ணெய்`);
+        lineItems.push({ itemName: "சமையல் எண்ணெய்", qty: q, unit: "லிட்டர்", unitPrice: state.inventory.oil.price, lineTotal: lp });
       }
       if (/கீரை|keerai/i.test(lower)) {
         const raw = lower.split(/கீரை|keerai/i)[0];
         const q = extractQty(raw.split(",").pop(), 1);
         pendingMutations.push(["keerai", q]);
-        billTotal += q * state.inventory.keerai.price;
+        const lp = +(q * state.inventory.keerai.price).toFixed(2);
+        billTotal += lp;
         summaryParts.push(`${q} கட்டு கீரை`);
+        lineItems.push({ itemName: "கீரை கட்டு", qty: q, unit: "கட்டு", unitPrice: state.inventory.keerai.price, lineTotal: lp });
       }
+      dynamicCatalog.forEach(dc => {
+        if (dc.re.test(lower)) {
+          const raw = lower.split(dc.re)[0];
+          const q = extractQty(raw.split(",").pop(), dc.def);
+          if (!state.inventory[dc.key]) {
+            state.inventory[dc.key] = { name: dc.name, qty: 20, maxCap: 20, unit: dc.unit, price: dc.price, low: 5 };
+          }
+          pendingMutations.push([dc.key, q]);
+          const lp = +(q * state.inventory[dc.key].price).toFixed(2);
+          billTotal += lp;
+          summaryParts.push(`${q} ${dc.unit} ${dc.name}`);
+          lineItems.push({ itemName: dc.name, qty: q, unit: dc.unit, unitPrice: state.inventory[dc.key].price, lineTotal: lp });
+        }
+      });
 
       if (billTotal > 0) {
         pushUndoSnapshot();
@@ -2423,7 +2478,11 @@
           state.inventory[k].qty = Math.max(0, +(state.inventory[k].qty - q).toFixed(2));
         });
         pendingContext = null;
-        const isUdhaar = /கடன்|உதார்|udhaar|kadan|முருகன்|murugan|செல்வம்|selvam/i.test(lower);
+
+        // 3-Way Payment Mode Rule (customer name NEVER forces Udhaar unless credit words appear!)
+        const isUdhaar = /கடன்|உதார்|udhaar|kadan|account/i.test(lower);
+        const isGpay = !isUdhaar && /ஜிபே|gpay|google\s*pay|upi|online|phonepe|paytm|scan/i.test(lower);
+        const paymentMode = isUdhaar ? "UDHAAR" : isGpay ? "GPAY" : "CASH";
         const customer = /முருகன்|murugan/i.test(lower) ? "முருகன்"
                        : /செல்வம்|selvam/i.test(lower) ? "செல்வம்"
                        : (isUdhaar ? "வாடிக்கையாளர்" : null);
@@ -2431,17 +2490,24 @@
         state.todaySales += billTotal;
         state.billCount += 1;
 
-        if (customer) {
-          state.udhaar[customer] = (state.udhaar[customer] || 0) + billTotal;
-          state.transactions.unshift({ desc: `${customer} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, customer, type: "SALE_UDHAAR", amount: billTotal, time: nowTime });
+        const custPrefix = customer ? `${customer} — ` : "";
+        if (paymentMode === "UDHAAR") {
+          const cName = customer || "வாடிக்கையாளர்";
+          state.udhaar[cName] = (state.udhaar[cName] || 0) + billTotal;
+          state.transactions.unshift({ desc: `${cName} கடன்: ${summaryParts.join(", ")} (₹${billTotal})`, customer: cName, items: lineItems, paymentMode: "UDHAAR", type: "SALE_UDHAAR", amount: billTotal, time: nowTime });
           saveState();
           switchTab("kadan");
-          speakTamil(`${customer} கணக்குல ₹${billTotal} கடன் எழுதிட்டேன் அண்ணாச்சி. பொன்னி அரிசி இன்னும் ${state.inventory.ponni_rice.qty} கிலோ இருக்கு.`);
-        } else {
-          state.transactions.unshift({ desc: `விற்பனை: ${summaryParts.join(", ")} (₹${billTotal})`, type: "SALE_CASH", amount: billTotal, time: nowTime });
+          speakTamil(`${cName} கடன் கணக்குல ₹${billTotal} எழுதிட்டேன் அண்ணாச்சி!`, `${cName}க்கு ${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் கடன் கணக்குல எழுதிட்டேங்க அண்ணாச்சி!`);
+        } else if (paymentMode === "GPAY") {
+          state.transactions.unshift({ desc: `${custPrefix}GPay: ${summaryParts.join(", ")} (₹${billTotal})`, customer, items: lineItems, paymentMode: "GPAY", type: "SALE_GPAY", amount: billTotal, time: nowTime });
           saveState();
           switchTab("home");
-          speakTamil(`மொத்தம் ₹${billTotal} பில் போட்டாச்சு அண்ணாச்சி. ஸ்டாக் கழிச்சிட்டேன்.`);
+          speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ஜிபே கணக்குல ஏத்திட்டேன் அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ஜிபே கணக்குல ஏத்திட்டேங்க அண்ணாச்சி!`);
+        } else {
+          state.transactions.unshift({ desc: `${custPrefix}ரொக்கம்: ${summaryParts.join(", ")} (₹${billTotal})`, customer, items: lineItems, paymentMode: "CASH", type: "SALE_CASH", amount: billTotal, time: nowTime });
+          saveState();
+          switchTab("home");
+          speakTamil(`${custPrefix}${summaryParts.join(", ")} — ₹${billTotal} ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`, `${custPrefix}${summaryParts.join(", ")}, மொத்தம் ${numberToTamilWords(billTotal)} ரூபாய் ரொக்கமா பில் போட்டாச்சு அண்ணாச்சி!`);
         }
         return true;
       }
@@ -2463,8 +2529,19 @@
       document.getElementById("userHeard").textContent = `"${cleanedText}"`;
       document.getElementById("statusBadge").textContent = dict.processingStatus;
 
-      // Instant UI-only fast-path (drawer, theme, mute, clear) — grocery/stock intents go to LLM first
+      // Instant UI-only & Payment-Flip fast-path — grocery/stock intents go to LLM first
       const lower = cleanedText.toLowerCase().trim();
+      const hasAnyItem = /பொன்னி|அரிசி|rice|பருப்பு|dal|சர்க்கரை|sugar|எண்ணெய்|oil|கீரை|keerai|மேகி|maggi|பால்|milk|பிஸ்கட்|biscuit|முட்டை|egg|சோப்பு|soap/i.test(lower);
+      if (!hasAnyItem && /இல்ல\s*ஜிபே|ஜிபே\s*பண்ணி|gpay\s*(pannitaru|maathu|aanadhu|thaan)|ஜிபே\s*தான்|கடனா\s*மாத்து|udhaar\s*maathu|cash.?a\s*maathu|ரொக்கமா\s*மாத்து/i.test(lower)) {
+        const flipMode = /ஜிபே|gpay|upi|online|phonepe|paytm/i.test(lower) ? "GPAY"
+                       : /கடன்|உதார்|kadan|udhaar/i.test(lower) ? "UDHAAR"
+                       : /ரொக்கம்|cash|காசு/i.test(lower) ? "CASH" : null;
+        if (flipMode) {
+          pendingContext = null;
+          changeLastPaymentMode(flipMode);
+          return;
+        }
+      }
       if (/கடன்\s*(எவ்வளவு|வர\s*வேண்டி|பாக்கி\s*எவ்வளவு)|மொத்த\s*கடன்|total\s*pending\s*credit|how\s*much\s*kadan/i.test(lower)) {
         pendingContext = null;
         handleKadanTabClick(true);
@@ -2591,6 +2668,44 @@
      * immediately show the matching screen while speaking.
      * @param {string} intent - Parsed or inferred intent.
      */
+    /**
+     * Switches the payment mode (CASH | GPAY | UDHAAR) of the latest bill cleanly without re-entering items.
+     * Reverses old udhaar balance if switching away from UDHAAR, and updates 3-way drawer split.
+     */
+    function changeLastPaymentMode(newMode, customerOverride = null) {
+      const tx = state.transactions[0];
+      if (!tx || !tx.amount) {
+        speakTamil("அண்ணாச்சி, மாத்துறதுக்கு கடைசியா விற்பனை பில் எதுவும் இல்லீங்க.");
+        return;
+      }
+      pushUndoSnapshot();
+      const oldMode = tx.paymentMode || (tx.type === "SALE_UDHAAR" ? "UDHAAR" : tx.type === "SALE_GPAY" ? "GPAY" : "CASH");
+      const custName = customerOverride || tx.customer || "வாடிக்கையாளர்";
+
+      // Reverse previous udhaar entry if old mode was UDHAAR
+      if (oldMode === "UDHAAR" && state.udhaar[custName]) {
+        const reduced = Math.max(0, state.udhaar[custName] - tx.amount);
+        if (reduced === 0) delete state.udhaar[custName];
+        else state.udhaar[custName] = reduced;
+      }
+
+      // Apply new mode
+      tx.paymentMode = newMode;
+      tx.type = newMode === "UDHAAR" ? "SALE_UDHAAR" : newMode === "GPAY" ? "SALE_GPAY" : "SALE_CASH";
+      if (newMode === "UDHAAR") {
+        tx.customer = custName;
+        state.udhaar[custName] = (state.udhaar[custName] || 0) + tx.amount;
+      }
+      saveState();
+
+      const modeWord = newMode === "GPAY" ? "ஜிபே" : newMode === "UDHAAR" ? "கடன்" : "ரொக்கம்";
+      switchTab(newMode === "UDHAAR" ? "kadan" : "home");
+      speakTamil(
+        `சரிங்க அண்ணாச்சி, கடைசி பில்லை (₹${tx.amount}) ${modeWord} கணக்குக்கு மாத்திட்டேன்.`,
+        `சரிங்க அண்ணாச்சி, கடைசி பில்லை ${modeWord} கணக்குக்கு மாத்திட்டேங்க!`
+      );
+    }
+
     function autoNavigateByIntent(intent) {
       if (intent === "CHECK_UDHAAR" || intent === "SALE_UDHAAR" || intent === "UDHAAR_PAID") {
         switchTab("kadan");
@@ -2598,7 +2713,7 @@
         switchTab("stock");
       } else if (intent === "CHECK_SALES" || intent === "QUERY_HISTORY") {
         switchTab("kanakku");
-      } else if (intent === "SALE_CASH") {
+      } else if (intent === "SALE_CASH" || intent === "SALE_GPAY") {
         switchTab("home");
       }
     }
@@ -2607,6 +2722,14 @@
       if (parsed.uiCommand && parsed.uiCommand !== "NONE") {
         const shouldSilence = executeUiCommand(parsed.uiCommand);
         if (shouldSilence) return;
+      }
+      if (parsed.intent === "CHANGE_PAYMENT_MODE") {
+        const newMode = parsed.dbRecord?.paymentMode || "GPAY";
+        const cust = parsed.dbRecord?.customerName || null;
+        if (newMode === "CASH" || newMode === "GPAY" || newMode === "UDHAAR") {
+          changeLastPaymentMode(newMode, cust);
+          return;
+        }
       }
       autoNavigateByIntent(parsed.intent);
       if (parsed.intent === "OPEN_LEDGER") {
@@ -2631,13 +2754,31 @@
       if (hasMutation) {
         pushUndoSnapshot();
 
-        // Apply stockDelta by canonical Tamil item name or alias + track remaining & low stock
-        const lowAlerts = [];
+        // Apply stockDelta AND auto-create unknown dynamic items (e.g. Maggi, Milk) seamlessly
         const remainingParts = [];
+        const ensureInventoryItem = (itemName, fallbackUnit = "பீஸ்", fallbackPrice = 20) => {
+          let key = matchItemAlias(itemName || "")
+                 || Object.keys(state.inventory).find(k => state.inventory[k].name === itemName);
+          if (!key && itemName) {
+            key = "dyn_" + itemName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, "");
+            if (!state.inventory[key]) {
+              state.inventory[key] = {
+                name: itemName,
+                qty: 20,
+                maxCap: 20,
+                unit: fallbackUnit || "பீஸ்",
+                price: Number(fallbackPrice) || 20,
+                low: 5
+              };
+            }
+          }
+          return key;
+        };
+
         if (Array.isArray(db.stockDelta)) {
           db.stockDelta.forEach(s => {
-            const key = matchItemAlias(s.itemName || "")
-                     || Object.keys(state.inventory).find(k => state.inventory[k].name === s.itemName);
+            const matchedLine = Array.isArray(db.items) ? db.items.find(i => i.itemName === s.itemName) : null;
+            const key = ensureInventoryItem(s.itemName, matchedLine?.unit || "பீஸ்", matchedLine?.unitPrice || 20);
             if (key && state.inventory[key]) {
               const item = state.inventory[key];
               const wasLow = item.qty <= item.low;
@@ -2650,11 +2791,17 @@
           });
         }
 
-        // Apply todaySales & billCount for sales
-        if ((db.type === "SALE_CASH" || db.type === "SALE_UDHAAR") && db.totalAmount > 0) {
+        // Apply todaySales & billCount for Cash, GPay, and Udhaar sales
+        const isSale = db.type === "SALE_CASH" || db.type === "SALE_GPAY" || db.type === "SALE_UDHAAR";
+        if (isSale && db.totalAmount > 0) {
           state.todaySales += db.totalAmount;
           state.billCount += 1;
         }
+
+        const resolvedMode = db.type === "SALE_UDHAAR" ? "UDHAAR"
+                           : db.type === "SALE_GPAY" ? "GPAY"
+                           : (db.paymentMode === "GPAY" || db.paymentMode === "UDHAAR") ? db.paymentMode
+                           : "CASH";
 
         // Apply udhaarDelta
         if (db.udhaarDelta && db.udhaarDelta.customerName && db.udhaarDelta.change) {
@@ -2664,26 +2811,28 @@
           else state.udhaar[cname] = nextBal;
         }
 
-        // Log structured transaction with buyer, items, time, and remaining stock
+        // Log structured transaction with buyer, items, paymentMode, time, and remaining stock
         const itemSummary = Array.isArray(db.items) && db.items.length
           ? db.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
           : (parsed.uiDisplayText || db.rawTranscript);
         const prefix = db.type === "ADD_STOCK" ? "வரவு: "
                      : db.type === "UDHAAR_PAID" ? `${db.customerName || ""} வரவு: `
-                     : db.type === "SALE_UDHAAR" ? `${db.customerName || ""} கடன்: `
-                     : `${db.customerName ? db.customerName + " " : ""}விற்பனை: `;
+                     : resolvedMode === "UDHAAR" ? `${db.customerName || ""} கடன்: `
+                     : resolvedMode === "GPAY" ? `${db.customerName ? db.customerName + " " : ""}GPay: `
+                     : `${db.customerName ? db.customerName + " " : ""}ரொக்கம்: `;
         state.transactions.unshift({
           desc: `${prefix}${itemSummary}${db.totalAmount ? ` (₹${db.totalAmount})` : ""}`,
           customer: db.customerName || null,
           items: db.items || [],
           amount: db.totalAmount || 0,
+          paymentMode: isSale ? resolvedMode : null,
           type: db.type,
           remainingStock: remainingParts.join(", "),
           time: nowTime
         });
         saveState();
 
-        // Guarantee full real reply (buyer + items + time + remaining stock) if LLM omitted text fields
+        // Guarantee full real reply (buyer + items + mode + time + remaining stock) if LLM omitted text fields
         if (!parsed.uiDisplayText && !parsed.spokenReply) {
           const buyer = db.customerName ? `${db.customerName} ` : "";
           const remStr = remainingParts.length ? ` மிச்சம் ${remainingParts.join(", ")} இருக்கு.` : "";
