@@ -834,6 +834,7 @@
     <div class="dialogue-card">
       <div class="dialogue-top">
         <div class="user-heard" id="userHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+        <button class="replay-btn" id="undoPill1" onclick="undoLastTransaction()" title="கடைசி கணக்கை ரத்து செய்" style="display:none;background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.4);color:#fca5a5;">↩ ரத்து</button>
         <button class="replay-btn" id="replayBtn" title="மீண்டும் கேட்க">🔊 கேட்க</button>
       </div>
       <div class="ai-reply" id="aiReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
@@ -861,6 +862,7 @@
         <button class="t5-chip" onclick="processCommand('பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?')">ஸ்டாக்</button>
         <button class="t5-chip" onclick="processCommand('முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு, ஒரு கட்டு கீரை கடன் எழுது')">கடன்</button>
         <button class="t5-chip" onclick="processCommand('இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?')">கணக்கு</button>
+        <button class="t5-chip" id="undoPill2" onclick="undoLastTransaction()" style="display:none;border-color:rgba(239,68,68,0.5);color:#fca5a5;">↩ ரத்து</button>
         <button class="t5-chip" onclick="speakTamil(lastTamilReply)">🔊 கேட்க</button>
       </div>
 
@@ -1057,6 +1059,25 @@
       } catch {}
     }
 
+    let undoPillTimer = null;
+
+    function showUndoPill() {
+      clearTimeout(undoPillTimer);
+      ["undoPill1", "undoPill2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "inline-block";
+      });
+      undoPillTimer = setTimeout(hideUndoPill, 10000);
+    }
+
+    function hideUndoPill() {
+      clearTimeout(undoPillTimer);
+      ["undoPill1", "undoPill2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+      });
+    }
+
     function pushUndoSnapshot() {
       const snap = {
         inventory: structuredClone(state.inventory),
@@ -1067,9 +1088,11 @@
       };
       state.undoStack.unshift(snap);
       if (state.undoStack.length > 10) state.undoStack.pop();
+      showUndoPill();
     }
 
     function undoLastTransaction() {
+      hideUndoPill();
       const prev = state.undoStack?.shift();
       if (!prev) {
         speakTamil("அண்ணாச்சி, ரத்து செய்ய பழைய கணக்கு எதுவும் இல்ல.");
@@ -1634,7 +1657,7 @@
       }
 
       // 0B. Undo Last Transaction
-      if (/undo|cancel|ரத்து|தப்பா போட்டேன்/i.test(lower)) {
+      if (/undo|cancel|ரத்து|கேன்சல்|தப்பா போட்டேன்|தப்பா எழுதிட்டேன்|தப்பா போட்டுட்டேன்/i.test(lower)) {
         pendingContext = null;
         undoLastTransaction();
         return true;
@@ -1858,6 +1881,11 @@
       if (/switch to groq|use groq|groq maathu|குரோக் மாத்து|குரோக் போடு/i.test(lower)) {
         executeUiCommand("SWITCH_PROVIDER_GROQ");
         speakTamil("சரி அண்ணாச்சி, குரோக் ஏஐக்கு மாத்திட்டேன்.");
+        return;
+      }
+      if (/தப்பா எழுதிட்டேன்|தப்பா போட்டேன்|தப்பா போட்டுட்டேன்|கடைசி பில் கேன்சல்|கடைசி கணக்கு கேன்சல்|கேன்சல் பண்ணு|last bill cancel|undo last/i.test(lower)) {
+        pendingContext = null;
+        undoLastTransaction();
         return;
       }
 
@@ -2402,6 +2430,16 @@
       renderLedger();
       renderConversations();
       setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
+
+      // Check server key status on boot so zero-key Docker runs display "Key Not Set" cleanly
+      fetch("/api/health")
+        .then(r => r.ok ? r.json() : null)
+        .then(h => {
+          if (h && !h.hasServerKey && !voiceConfig.apiKey) {
+            document.getElementById("statusBadge").textContent = "Key Not Set • Offline Tamil";
+          }
+        })
+        .catch(() => {});
 
       // Pre-warm frequent Tamil TTS responses in the background at configured voice & calm speed
       setTimeout(() => {
