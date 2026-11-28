@@ -776,32 +776,113 @@
     }
     @keyframes spinLoader { to { transform: rotate(360deg); } }
 
+    .live-preview-box {
+      display: none;
+      width: 100%;
+      background: #FFFFFF;
+      border: 1.5px solid #BBF7D0;
+      border-radius: 18px;
+      padding: 9px 12px;
+      box-shadow: 0 6px 18px rgba(26, 117, 68, 0.09);
+    }
+    .live-preview-box.active {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .live-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-preview-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.25;
+      flex: 1;
+      min-width: 150px;
+    }
+    .audio-level-wrap {
+      width: 58px;
+      height: 6px;
+      background: #E5E7EB;
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .audio-level-bar {
+      width: 4%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--green), #22C55E);
+      border-radius: 999px;
+      transition: width 70ms linear;
+    }
+    .preview-text-btn {
+      border: 1px solid #BBF7D0;
+      background: #ECFDF5;
+      color: var(--green);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .preview-text-btn:active { transform: scale(0.96); }
+    .preview-text-btn:disabled { opacity: 0.6; cursor: wait; }
+    .live-preview-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: #F9FAF8;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.38;
+      resize: none;
+      overflow-y: hidden;
+      min-height: 44px;
+      max-height: 112px;
+      outline: none;
+    }
+    .live-preview-input:focus {
+      border-color: var(--green);
+      background: #FFFFFF;
+    }
+
     .record-bar {
       display: none;
       width: 100%;
       background: #FFFFFF;
       border: 2px solid var(--danger);
       border-radius: 42px;
-      padding: 8px 10px 8px 16px;
+      padding: 8px 10px 8px 14px;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       box-shadow: 0 8px 24px rgba(220, 38, 38, 0.18);
-      min-height: 76px;
+      min-height: 72px;
     }
     .record-bar.active { display: flex; }
 
     .rec-info {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex: 1;
       min-width: 0;
     }
 
     .rec-dot {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       border-radius: 50%;
       background: var(--danger);
       flex-shrink: 0;
@@ -816,13 +897,13 @@
 
     .rec-timer {
       font-family: 'Plus Jakarta Sans', monospace;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 800;
       color: var(--danger);
     }
 
     .rec-hint {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       color: var(--muted);
       white-space: nowrap;
@@ -833,18 +914,32 @@
     .rec-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
     .rec-cancel-btn {
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       border: 1.5px solid var(--border);
       background: #F3F4F6;
       color: var(--text);
-      font-size: 1.15rem;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .rec-retalk-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid #F59E0B;
+      background: #FEF3C7;
+      color: #B45309;
+      font-size: 1.12rem;
       font-weight: 800;
       cursor: pointer;
       display: grid;
@@ -852,20 +947,20 @@
     }
 
     .rec-confirm-btn {
-      width: 58px;
-      height: 58px;
+      width: 54px;
+      height: 54px;
       border-radius: 50%;
       border: none;
       background: var(--green);
       color: #FFFFFF;
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 900;
       cursor: pointer;
       display: grid;
       place-items: center;
       box-shadow: 0 6px 16px rgba(26, 117, 68, 0.34);
     }
-    .rec-confirm-btn:active, .rec-cancel-btn:active { transform: scale(0.94); }
+    .rec-confirm-btn:active, .rec-cancel-btn:active, .rec-retalk-btn:active { transform: scale(0.94); }
 
     /* 4-Tab Navigation Bar (Home, Stock, Kadan, Kanakku) */
     .nav-bar {
@@ -1088,6 +1183,16 @@
               <input type="text" id="kbdInput" placeholder="தமிழ் / Tanglish / English-ல் தட்டச்சு செய்க..." />
               <button class="kbd-send-btn" id="kbdSendBtn" data-i18n="sendBtn" onclick="submitKeyboardCommand()">அனுப்பு</button>
             </div>
+            <div class="live-preview-box" id="livePreviewBox">
+              <div class="live-preview-head">
+                <span class="live-preview-label" id="livePreviewLabel" data-i18n="previewLabel">சரிபார்த்து ✓ அழுத்துங்க (தவறாக இருந்தால் 🔄 அழுத்துங்க)</span>
+                <div class="audio-level-wrap" id="audioMeterWrap" aria-hidden="true">
+                  <div class="audio-level-bar" id="audioMeterFill"></div>
+                </div>
+                <button type="button" class="preview-text-btn" id="previewTextBtn" data-i18n="previewBtn" onclick="previewRecordedText()">👀 உரை பார்</button>
+              </div>
+              <textarea class="live-preview-input" id="livePreviewInput" rows="2" placeholder="பேசுங்க... இங்கே வார்த்தைகள் தெரியும் (தேவைப்பட்டால் திருத்தலாம்)"></textarea>
+            </div>
             <div class="record-bar" id="recordBar">
               <div class="rec-info">
                 <span class="rec-dot"></span>
@@ -1098,6 +1203,7 @@
               </div>
               <div class="rec-actions">
                 <button class="rec-cancel-btn" id="recCancelBtn" onclick="cancelRecording()" title="Cancel" aria-label="Cancel Recording">✕</button>
+                <button class="rec-retalk-btn" id="recRetalkBtn" onclick="retalkRecording()" title="மறுபடியும்" aria-label="Retalk Recording">🔄</button>
                 <button class="rec-confirm-btn" id="recConfirmBtn" onclick="confirmRecordingTick()" title="Done / Analyze" aria-label="Confirm Audio">✓</button>
               </div>
             </div>
@@ -1379,6 +1485,10 @@
         micSpeak: "தட்டிப் பேசுங்க",
         micListening: "கேட்கிறேன்... பேசுங்க",
         recHint: "பேசி முடித்ததும் ✓ அழுத்துங்க",
+        previewLabel: "சரிபார்த்து ✓ அழுத்துங்க (தவறாக இருந்தால் 🔄 அழுத்துங்க)",
+        previewBtn: "👀 உரை பார்",
+        previewPlaceholder: "பேசுங்க... இங்கே வார்த்தைகள் தெரியும் (தேவைப்பட்டால் திருத்தலாம்)",
+        retalkTitle: "மறுபடியும்",
         sendBtn: "அனுப்பு",
         kbdPlaceholder: "தமிழ் / Tanglish / English-ல் தட்டச்சு செய்க...",
         navHome: "முகப்பு",
@@ -1413,6 +1523,10 @@
         micSpeak: "Tap to Speak",
         micListening: "Listening...",
         recHint: "Speak clearly, then tap ✓",
+        previewLabel: "Verify & tap ✓ (or tap 🔄 to retalk)",
+        previewBtn: "👀 Preview Text",
+        previewPlaceholder: "Speak now... edit text here if needed",
+        retalkTitle: "Retalk",
         sendBtn: "Send",
         kbdPlaceholder: "Type item, qty, or command in English / Tanglish...",
         navHome: "Home",
@@ -1614,6 +1728,10 @@
       });
       const kbdInp = document.getElementById("kbdInput");
       if (kbdInp) kbdInp.placeholder = dict.kbdPlaceholder;
+      const prevInp = document.getElementById("livePreviewInput");
+      if (prevInp) prevInp.placeholder = dict.previewPlaceholder;
+      const retalkBtn = document.getElementById("recRetalkBtn");
+      if (retalkBtn) retalkBtn.title = dict.retalkTitle;
       const langBtn = document.getElementById("langBtn");
       if (langBtn) {
         langBtn.textContent = currentLang === "ta" ? "த | EN" : "TA | EN";
@@ -3432,15 +3550,18 @@
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
-    // Dual-Mode Beep-Free Record -> Tick (✓) / Cancel (✕) Capture:
-    // 1) Primary (Beep-Free on Mobile & Desktop): MediaRecorder -> ✓ Tick -> /api/agent (Gemini 2.5 Flash audio / Groq Whisper)
-    // 2) Zero-Key Fallback: Web Speech API populates fallbackTranscript when !hasAudioSTT()
+    // Dual-Mode Beep-Free Record -> Preview -> Retalk (🔄) / Confirm (✓) / Cancel (✕):
+    // - Desktop: MediaRecorder + parallel SpeechRecognition for live interim #livePreviewInput text
+    // - Android: MediaRecorder + Web Audio level meter + "👀 உரை பார்" previewOnly -> /api/agent
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const isAndroidBrowser = /Android/i.test(navigator.userAgent);
     let recognition = null;
     let isListening = false;
+    let isPreviewManuallyEdited = false;
     let fullTranscriptBuffer = "";
     let recRecognitionText = "";
     let recordingCancelled = false;
+    let captureSessionId = 0;
     let recTimerInterval = null;
     let recStartedAt = 0;
 
@@ -3451,6 +3572,77 @@
     let resolveMediaStop = null;
     let resolveRecStop = null;
 
+    let meterAudioCtx = null;
+    let meterRaf = null;
+
+    function autoGrowPreviewInput() {
+      const inp = document.getElementById("livePreviewInput");
+      if (!inp) return;
+      inp.style.height = "auto";
+      inp.style.height = `${Math.min(Math.max(inp.scrollHeight, 44), 112)}px`;
+    }
+
+    function updateLivePreviewText(text, force = false) {
+      if (isPreviewManuallyEdited && !force) return;
+      const inp = document.getElementById("livePreviewInput");
+      if (!inp) return;
+      inp.value = text || "";
+      autoGrowPreviewInput();
+    }
+
+    const livePreviewInputEl = document.getElementById("livePreviewInput");
+    if (livePreviewInputEl) {
+      livePreviewInputEl.addEventListener("input", () => {
+        isPreviewManuallyEdited = true;
+        autoGrowPreviewInput();
+      });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || "").split(",")[1] || "");
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function stopAudioLevelMeter() {
+      if (meterRaf) { cancelAnimationFrame(meterRaf); meterRaf = null; }
+      if (meterAudioCtx) { meterAudioCtx.close().catch(() => {}); meterAudioCtx = null; }
+      const fill = document.getElementById("audioMeterFill");
+      if (fill) fill.style.width = "4%";
+    }
+
+    function startAudioLevelMeter(stream) {
+      stopAudioLevelMeter();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const fill = document.getElementById("audioMeterFill");
+      if (!AC || !stream || !fill) return;
+      try {
+        meterAudioCtx = new AC();
+        const src = meterAudioCtx.createMediaStreamSource(stream);
+        const analyser = meterAudioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.fftSize);
+        const tick = () => {
+          if (!isListening) return;
+          analyser.getByteTimeDomainData(buf);
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / buf.length);
+          const pct = Math.min(100, Math.max(6, Math.round(rms * 420)));
+          fill.style.width = `${pct}%`;
+          meterRaf = requestAnimationFrame(tick);
+        };
+        meterRaf = requestAnimationFrame(tick);
+      } catch {}
+    }
+
     function formatRecTime(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
       const mins = Math.floor(totalSec / 60);
@@ -3459,10 +3651,12 @@
     }
 
     function showRecordBar(show) {
+      const box = document.getElementById("livePreviewBox");
       const bar = document.getElementById("recordBar");
       const row = document.getElementById("micActionRow");
       const timerEl = document.getElementById("recTimer");
       clearInterval(recTimerInterval);
+      if (box) box.classList.toggle("active", show);
       if (bar) bar.classList.toggle("active", show);
       if (row) row.style.display = show ? "none" : "flex";
       if (show) {
@@ -3471,21 +3665,89 @@
         recTimerInterval = setInterval(() => {
           if (timerEl) timerEl.textContent = formatRecTime(Date.now() - recStartedAt);
         }, 250);
+      } else {
+        stopAudioLevelMeter();
       }
     }
 
-    function stopActiveVoiceCapture() {
+    function stopActiveVoiceCapture(keepPreviewReset = true) {
       recordingCancelled = true;
       isListening = false;
+      captureSessionId++;
       clearInterval(recTimerInterval);
       showRecordBar(false);
+      stopAudioLevelMeter();
       if (silentMediaRecorder && silentMediaRecorder.state !== "inactive") {
         try { silentMediaRecorder.stop(); } catch {}
       }
       if (recognition) {
         try { recognition.stop(); } catch {}
       }
+      if (keepPreviewReset) {
+        isPreviewManuallyEdited = false;
+        updateLivePreviewText("", true);
+      }
       stopListening();
+    }
+
+    async function previewRecordedText() {
+      if (!isListening) return;
+      const btn = document.getElementById("previewTextBtn");
+      const dict = uiStrings[currentLang];
+      const sessionSnap = captureSessionId;
+
+      if (silentMediaRecorder && silentMediaRecorder.state === "recording" && typeof silentMediaRecorder.requestData === "function") {
+        try { silentMediaRecorder.requestData(); } catch {}
+        await new Promise(r => setTimeout(r, 90));
+      }
+      if (!isListening || sessionSnap !== captureSessionId) return;
+
+      const localFallback = deduplicateTranscript(recRecognitionText || fullTranscriptBuffer || document.getElementById("livePreviewInput")?.value || "");
+      const partialBlob = silentAudioChunks.length ? new Blob(silentAudioChunks, { type: recAudioMime }) : null;
+
+      if ((!partialBlob || partialBlob.size < 450) && localFallback) {
+        updateLivePreviewText(localFallback, true);
+        return;
+      }
+      if (!partialBlob || partialBlob.size < 450) return;
+
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ ..."; }
+      try {
+        if (hasAudioSTT()) {
+          const base64 = await blobToBase64(partialBlob);
+          if (!isListening || sessionSnap !== captureSessionId) return;
+          const res = await fetch("/api/agent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              audioBase64: base64,
+              mimeType: recAudioMime,
+              fallbackTranscript: localFallback,
+              targetLang: currentLang,
+              apiKeyOverride: voiceConfig.apiKey || "",
+              previewOnly: true
+            })
+          });
+          if (!isListening || sessionSnap !== captureSessionId) return;
+          const data = res.ok ? await res.json() : null;
+          if (data && data.ok && data.transcript) {
+            isPreviewManuallyEdited = false;
+            updateLivePreviewText(data.transcript, true);
+            return;
+          }
+        }
+        if (localFallback) {
+          isPreviewManuallyEdited = false;
+          updateLivePreviewText(localFallback, true);
+        }
+      } catch (err) {
+        console.warn("Preview transcript failed:", err);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = dict.previewBtn;
+        }
+      }
     }
 
     async function startRecordingFlow() {
@@ -3502,13 +3764,23 @@
       document.getElementById("kbdToggleBtn")?.classList.remove("active");
 
       const dict = uiStrings[currentLang];
+      const sessionId = ++captureSessionId;
       recordingCancelled = false;
       isListening = true;
+      isPreviewManuallyEdited = false;
       fullTranscriptBuffer = "";
       recRecognitionText = "";
       silentAudioChunks = [];
       resolveMediaStop = null;
       resolveRecStop = null;
+
+      updateLivePreviewText("", true);
+      const prevInp = document.getElementById("livePreviewInput");
+      if (prevInp) prevInp.placeholder = dict.previewPlaceholder;
+      const retalkBtn = document.getElementById("recRetalkBtn");
+      if (retalkBtn) retalkBtn.title = dict.retalkTitle;
+      const prevBtn = document.getElementById("previewTextBtn");
+      if (prevBtn) { prevBtn.disabled = false; prevBtn.textContent = dict.previewBtn; }
 
       showRecordBar(true);
       document.getElementById("micBtn")?.classList.add("listening");
@@ -3527,6 +3799,7 @@
               audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
             });
           }
+          if (!isListening || sessionId !== captureSessionId) return;
           recAudioMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
                        : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4"
                        : "audio/webm";
@@ -3541,15 +3814,19 @@
             if (cb) cb(blob);
           };
           silentMediaRecorder.start(200);
+          startAudioLevelMeter(silentMediaStream);
           mediaStarted = true;
         } catch (err) {
           console.warn("MediaRecorder capture unavailable:", err);
         }
       }
 
-      // Only invoke browser SpeechRecognition in zero-key offline mode (keeps mobile 100% beep-free when AI audio STT is active!)
+      // Platform-Safe Preview Strategy:
+      // - Desktop: run SpeechRecognition alongside MediaRecorder strictly to stream interim text into #livePreviewInput
+      // - Android: NEVER run SpeechRecognition with active MediaRecorder when AI audio STT is available (avoids mic lock & Google beeps)
       let recStarted = false;
-      if (recognition && (!hasAudioSTT() || !mediaStarted)) {
+      const shouldStartWebSpeech = Boolean(recognition) && (!isAndroidBrowser || !hasAudioSTT() || !mediaStarted);
+      if (shouldStartWebSpeech) {
         try {
           recognition.lang = currentLang === "en" ? "en-IN" : "ta-IN";
           recognition.start();
@@ -3569,7 +3846,8 @@
 
     function cancelRecording() {
       const dict = uiStrings[currentLang];
-      stopActiveVoiceCapture();
+      latestRequestId++;
+      stopActiveVoiceCapture(true);
       const badge = document.getElementById("statusBadge");
       if (badge) {
         badge.textContent = dict.readyStatus;
@@ -3577,16 +3855,33 @@
       }
     }
 
+    async function retalkRecording() {
+      latestRequestId++;
+      stopActiveVoiceCapture(true);
+      await new Promise(r => setTimeout(r, 80));
+      startRecordingFlow();
+    }
+
     async function confirmRecordingTick() {
       if (!isListening) return;
       const dict = uiStrings[currentLang];
+      const editedText = (document.getElementById("livePreviewInput")?.value || "").trim();
+      const useManualEditedText = Boolean(isPreviewManuallyEdited && editedText);
+      const reqId = ++latestRequestId;
+
+      if (useManualEditedText) {
+        stopActiveVoiceCapture(true);
+        showProcessingState(false);
+        await processCommand(editedText, reqId);
+        return;
+      }
+
       recordingCancelled = false;
       isListening = false;
+      captureSessionId++;
       clearInterval(recTimerInterval);
       showRecordBar(false);
       stopListening();
-
-      const reqId = ++latestRequestId;
       showProcessingState(hasAudioSTT());
 
       const mediaWait = (silentMediaRecorder && silentMediaRecorder.state !== "inactive")
@@ -3597,29 +3892,26 @@
           })
         : Promise.resolve(null);
 
-      const recWait = (recognition && !hasAudioSTT())
+      const recWait = recognition
         ? new Promise(res => {
             resolveRecStop = res;
             try { recognition.stop(); } catch { res(); }
-            setTimeout(res, 250);
+            setTimeout(res, 220);
           })
         : Promise.resolve();
 
       const [audioBlob] = await Promise.all([mediaWait, recWait]);
-      if (recordingCancelled || reqId !== latestRequestId) return;
-
-      const fallbackText = deduplicateTranscript(recRecognitionText || fullTranscriptBuffer);
+      const fallbackText = deduplicateTranscript(editedText || recRecognitionText || fullTranscriptBuffer);
+      isPreviewManuallyEdited = false;
+      updateLivePreviewText("", true);
       recRecognitionText = "";
       fullTranscriptBuffer = "";
 
+      if (recordingCancelled || reqId !== latestRequestId) return;
+
       if (audioBlob && audioBlob.size >= 500 && hasAudioSTT()) {
         try {
-          const base64 = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(String(reader.result || "").split(",")[1] || "");
-            reader.onerror = reject;
-            reader.readAsDataURL(audioBlob);
-          });
+          const base64 = await blobToBase64(audioBlob);
           if (reqId !== latestRequestId) return;
 
           const res = await fetch("/api/agent", {
@@ -3695,7 +3987,10 @@
           }
         }
         recRecognitionText = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
-        if (recRecognitionText) renderLiveHeard(recRecognitionText);
+        if (recRecognitionText) {
+          renderLiveHeard(recRecognitionText);
+          updateLivePreviewText(recRecognitionText, false);
+        }
       };
 
       recognition.onerror = () => {

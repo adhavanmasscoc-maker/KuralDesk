@@ -31,14 +31,14 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
   return (data.text || "").toString().trim();
 }
 
-async function analyzeAudioWithGemini({ audioBase64, mimeType, systemPrompt, userContext, apiKey }) {
+async function callGeminiAudioJson({ audioBase64, mimeType, promptText, apiKey, temperature = 0.2 }) {
   const cleanMime = (mimeType || "audio/webm").split(";")[0].trim() || "audio/webm";
   const errors = [];
   for (const model of GEMINI_AUDIO_MODELS) {
     try {
       const genConfig = {
         responseMimeType: "application/json",
-        temperature: 0.2
+        temperature
       };
       if (model === "gemini-2.5-flash") {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -52,9 +52,7 @@ async function analyzeAudioWithGemini({ audioBase64, mimeType, systemPrompt, use
             contents: [{
               parts: [
                 { inlineData: { mimeType: cleanMime, data: audioBase64 } },
-                {
-                  text: `${systemPrompt}\n\nListen carefully to the audio (Tamil, Tanglish, or Indian English). First accurately transcribe/rephrase what was spoken into "rephrased_input", then complete the action cleanly.\n\nCONTEXT_JSON:\n${JSON.stringify(userContext)}`
-                }
+                { text: promptText }
               ]
             }],
             generationConfig: genConfig
@@ -78,6 +76,26 @@ async function analyzeAudioWithGemini({ audioBase64, mimeType, systemPrompt, use
     }
   }
   throw new Error(`GEMINI_AUDIO_FAILED: ${errors.join(", ")}`);
+}
+
+async function analyzeAudioWithGemini({ audioBase64, mimeType, systemPrompt, userContext, apiKey }) {
+  return callGeminiAudioJson({
+    audioBase64,
+    mimeType,
+    apiKey,
+    promptText: `${systemPrompt}\n\nListen carefully to the audio (Tamil, Tanglish, or Indian English). First accurately transcribe/rephrase what was spoken into "rephrased_input", then complete the action cleanly.\n\nCONTEXT_JSON:\n${JSON.stringify(userContext)}`
+  });
+}
+
+async function transcribeAudioWithGemini({ audioBase64, mimeType, targetLang, apiKey }) {
+  const res = await callGeminiAudioJson({
+    audioBase64,
+    mimeType,
+    apiKey,
+    temperature: 0.1,
+    promptText: `Listen to this ${targetLang === "en" ? "Indian English / Tanglish" : "Tamil / Tanglish"} Kirana shop voice clip. Transcribe and cleanly rephrase it in one short line with accurate product names, quantities, prices, and customer names. Return ONLY JSON: {"transcript":"..."}`
+  });
+  return (res.parsed?.transcript || "").toString().trim();
 }
 
 /**
@@ -118,6 +136,31 @@ export default async function handler(req, res) {
   const pendingContext = body.pendingContext || null;
   const chatHistory = Array.isArray(body.chatHistory) ? body.chatHistory.slice(-6) : [];
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
+  const previewOnly = Boolean(body.previewOnly);
+
+  // Fast Transcript-Only Preview (used on Android mobile before user taps ✓ or 🔄)
+  if (previewOnly) {
+    if (!audioBase64) {
+      return res.status(200).json({ ok: Boolean(fallbackTranscript), previewOnly: true, transcript: fallbackTranscript });
+    }
+    if (groqKey) {
+      try {
+        const sttText = await transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, apiKey: groqKey });
+        return res.status(200).json({ ok: true, previewOnly: true, provider: "groq", transcript: sttText || fallbackTranscript });
+      } catch (err) {
+        console.warn("Preview Whisper failed:", err.message);
+      }
+    }
+    if (geminiKey) {
+      try {
+        const gemText = await transcribeAudioWithGemini({ audioBase64, mimeType, targetLang, apiKey: geminiKey });
+        return res.status(200).json({ ok: true, previewOnly: true, provider: "gemini", transcript: gemText || fallbackTranscript });
+      } catch (err) {
+        console.warn("Preview Gemini failed:", err.message);
+      }
+    }
+    return res.status(200).json({ ok: Boolean(fallbackTranscript), previewOnly: true, transcript: fallbackTranscript });
+  }
 
   // Track 1: Raw Audio Multimodal Pipeline
   if (audioBase64) {
