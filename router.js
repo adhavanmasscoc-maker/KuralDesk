@@ -8,7 +8,22 @@
 export const DEFAULT_PROVIDER = "groq";
 
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+
+function scoreParsedResponse(res, preferredProvider) {
+  if (!res || !res.parsed) return -1;
+  const p = res.parsed;
+  let score = 0;
+  if (p.intent && p.intent !== "UNKNOWN") score += 50;
+  if (p.spokenReply && String(p.spokenReply).trim().length > 5) score += 20;
+  if (p.uiDisplayText && String(p.uiDisplayText).trim().length > 5) score += 10;
+  if (p.rephrased_input && String(p.rephrased_input).trim().length > 2) score += 10;
+  if (p.dbRecord && p.dbRecord.type && p.dbRecord.type !== "NONE") score += 10;
+  if (p.uiCommand && p.uiCommand !== "NONE") score += 5;
+  if (!p.needsFollowUp) score += 5;
+  if (res.provider === preferredProvider) score += 2;
+  return score;
+}
 
 async function callGroq({ systemPrompt, userContext, apiKey }) {
   if (!apiKey) throw new Error("GROQ_KEY_NOT_SET");
@@ -122,8 +137,26 @@ export async function routeAIRequest({
     return { ok: false, reason: "KEY_NOT_SET" };
   }
 
+  // When both Groq and Gemini keys are available, run BOTH in parallel and finalize with the highest-scoring response
+  if (groqKey && geminiKey) {
+    const [groqSettled, geminiSettled] = await Promise.allSettled([
+      callGroq({ systemPrompt, userContext, apiKey: groqKey }),
+      callGemini({ systemPrompt, userContext, apiKey: geminiKey })
+    ]);
+    const candidates = [];
+    if (groqSettled.status === "fulfilled") candidates.push(groqSettled.value);
+    else errors.push({ provider: "groq", error: groqSettled.reason?.message });
+    if (geminiSettled.status === "fulfilled") candidates.push(geminiSettled.value);
+    else errors.push({ provider: "gemini", error: geminiSettled.reason?.message });
+
+    if (candidates.length) {
+      candidates.sort((a, b) => scoreParsedResponse(b, preferredProvider) - scoreParsedResponse(a, preferredProvider));
+      return { ok: true, ...candidates[0] };
+    }
+    return { ok: false, reason: "PROVIDER_ERROR", errors };
+  }
+
   const order = preferredProvider === "gemini" ? ["gemini", "groq"] : ["groq", "gemini"];
-  const errors = [];
 
   for (const provider of order) {
     try {

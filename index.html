@@ -2892,6 +2892,32 @@
         return true;
       }
 
+      // 4A. Today's Buyers / History Query -> move to Kanakku tab + list customer names
+      if (/வாங்கினவங்க|யார்\s*(?:யார்\s*)?வாங்கு|யாரு\s*வாங்கு|buyers\s*list|who\s*bought|வாங்குனவங்க|லிஸ்ட்\s*பண்ணு/i.test(lower)) {
+        pendingContext = null;
+        switchTab("kanakku");
+        const sales = state.transactions.filter(t => t.type !== "ADD_STOCK" && (t.amount || 0) > 0);
+        if (!sales.length) {
+          speakTamil(currentLang === "en" ? "No customer bills recorded today yet, Annachi." : "இன்னைக்கு இன்னும் விற்பனை பில் எதுவும் பதிவாகல அண்ணாச்சி.");
+          return true;
+        }
+        const names = Array.from(new Set(sales.map(t => t.customer).filter(Boolean)));
+        const summary = names.length
+          ? names.join(", ")
+          : sales.slice(0, 5).map(t => t.desc).join("; ");
+        if (currentLang === "en") {
+          speakTamil(`Today's buyers (${sales.length} bills): ${summary}`, `Annachi, today we had ${sales.length} bills${names.length ? " from " + names.join(", ") : ""}.`);
+        } else {
+          speakTamil(
+            `இன்னைக்கு வாங்கினவங்க (${sales.length} பில்): ${summary}`,
+            names.length
+              ? `அண்ணாச்சி, இன்னைக்கு ${names.join(", ")} ஆகியோர் கடைல பொருள் வாங்கி இருக்காங்க, மொத்தம் ${numberToTamilWords(sales.length)} பில்லுங்க.`
+              : `அண்ணாச்சி, இன்னைக்கு மொத்தம் ${numberToTamilWords(sales.length)} விற்பனை பில் பதிவாகி இருக்குங்க.`
+          );
+        }
+        return true;
+      }
+
       // 4. Daily Summary -> move to Kanakku tab + speak
       if (/வியாபாரம்|மொத்த|total|sales|summary|vyabaram|kanakku enna/i.test(lower)) {
         pendingContext = null;

@@ -44,7 +44,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
 4. DISTINGUISH STOCK, SALES, TANGISH & HISTORY INTENTS:
    - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "vandhiruku" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK.
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
-   - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "எந்த டைம்" / "history" -> QUERY_HISTORY.
+   - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "வாங்கினவங்க பேரு" / "இன்னைக்கு யார் யார் வாங்குனா" / "லிஸ்ட் பண்ணு" / "எந்த டைம்" / "history" -> QUERY_HISTORY (inspect shopState.recentTransactions, list the customer names/items bought today in spokenReply & uiDisplayText, set uiCommand="TAB_KANAKKU", dbRecord.type="NONE").
    - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID.
    - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (read shopState.udhaarLedger, set uiCommand="TAB_KADAN").
 5. NAVIGATION & UI CONTROL (uiCommand):

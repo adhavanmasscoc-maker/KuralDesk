@@ -13,6 +13,6 @@ export default function handler(_req, res) {
     hasGroqKey,
     hasGeminiKey,
     hasSarvamKey,
-    hasAudioSTT: hasGroqKey || hasSarvamKey
+    hasAudioSTT: hasGroqKey || hasSarvamKey || hasGeminiKey
   });
 }
