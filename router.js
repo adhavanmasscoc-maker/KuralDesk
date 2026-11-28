@@ -137,6 +137,8 @@ export async function routeAIRequest({
     return { ok: false, reason: "KEY_NOT_SET" };
   }
 
+  const errors = [];
+
   // When both Groq and Gemini keys are available, run BOTH in parallel and finalize with the highest-scoring response
   if (groqKey && geminiKey) {
     const [groqSettled, geminiSettled] = await Promise.allSettled([
