@@ -15,6 +15,7 @@ const STORE_FILE = path.join(DATA_DIR, "store.json");
 
 const app = express();
 app.use(express.json({ limit: "6mb" }));
+app.use("/src", express.static(path.join(__dirname, "src")));
 
 /**
  * Ensures the lightweight JSON persistence file exists for Docker/local runs.

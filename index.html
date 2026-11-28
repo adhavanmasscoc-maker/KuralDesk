@@ -1157,23 +1157,25 @@
     </div>
   </div>
 
+  <script src="/src/data/staticStore.js"></script>
   <script>
     /**
-     * Initial Kirana Store Ledger State.
-     * Persisted in localStorage so inventory and udhaar survive page reloads.
+     * Initial Kirana Store Ledger State (loaded from staticStore.js + persisted in localStorage).
      */
-    const defaultState = {
+    const defaultState = window.STATIC_INITIAL_DB || {
+      version: "v3.0",
       inventory: {
-        ponni_rice: { name: "பொன்னி அரிசி", qty: 50, maxCap: 50, unit: "கிலோ", price: 50, low: 10 },
-        toor_dal:   { name: "துவரம் பருப்பு", qty: 12, maxCap: 20, unit: "கிலோ", price: 140, low: 3 },
+        ponni_rice: { name: "பொன்னி அரிசி", qty: 50, maxCap: 100, unit: "கிலோ", price: 50, low: 15 },
+        toor_dal:   { name: "துவரம் பருப்பு", qty: 12, maxCap: 25, unit: "கிலோ", price: 140, low: 5 },
         sugar:      { name: "சர்க்கரை", qty: 15, maxCap: 30, unit: "கிலோ", price: 42, low: 5 },
-        keerai:     { name: "கீரை கட்டு", qty: 20, maxCap: 30, unit: "கட்டு", price: 15, low: 5 },
-        oil:        { name: "சமையல் எண்ணெய்", qty: 8, maxCap: 20, unit: "லிட்டர்", price: 135, low: 3 }
+        keerai:     { name: "கீரை கட்டு", qty: 19, maxCap: 30, unit: "கட்டு", price: 15, low: 5 },
+        oil:        { name: "சமையல் எண்ணெய்", qty: 4, maxCap: 20, unit: "லிட்டர்", price: 135, low: 5 }
       },
-      udhaar: {},
+      udhaar: { "முருகன்": 335, "செல்வம்": 280 },
       transactions: [],
       todaySales: 0,
-      billCount: 0
+      billCount: 0,
+      undoStack: []
     };
 
     let stockFilter = "all";
@@ -1206,7 +1208,10 @@
       processCommand(val);
     }
 
-    let state = JSON.parse(localStorage.getItem("kuraldesk_db_v2")) || structuredClone(defaultState);
+    let state = (typeof window.initLocalDB === "function" ? window.initLocalDB("kuraldesk_db_v2") : null)
+      || JSON.parse(localStorage.getItem("kuraldesk_db_v2") || "null")
+      || structuredClone(defaultState);
+    if (!state.version) state.version = defaultState.version || "v3.0";
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
     const defaultVoiceConfig = {
       engine: "neural",
