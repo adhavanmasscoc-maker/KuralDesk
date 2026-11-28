@@ -8,20 +8,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     /* ==========================================================================
-       KuralDesk AI — Daylight Kirana Design System (UI 1 / UI 2 / UI 3)
+       KuralDesk AI — Warm Cream & Forest Green Single Responsive Design System
        ========================================================================== */
     :root {
-      --bg: #F4F6F8;
+      --bg: #FCF7EB;
       --surface: #FFFFFF;
-      --surface-2: #F9FAFB;
-      --border: #E5E7EB;
-      --accent: #0D9488;
-      --accent-dark: #0F766E;
-      --accent-soft: #CCFBF1;
-      --gold: #D97706;
-      --gold-soft: #FEF3C7;
-      --emerald: #059669;
+      --surface-2: #FAF5EA;
+      --border: #E9E0CF;
+      --green: #1A7544;
+      --green-dark: #145E36;
+      --green-soft: #DCFCE7;
+      --peach: #FDE8D7;
+      --peach-text: #C2410C;
+      --warn-bg: #FEF3C7;
+      --warn-text: #92400E;
       --danger: #DC2626;
+      --danger-soft: #FEE2E2;
       --text: #1F2937;
       --muted: #6B7280;
     }
@@ -38,45 +40,47 @@
       background: var(--bg);
       color: var(--text);
       font-family: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
-      height: 100dvh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: background 0.2s ease, color 0.2s ease;
+      min-height: 100dvh;
+      overflow-x: hidden;
     }
 
     /* Top Header */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(252, 247, 235, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 10px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 12px 16px;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      z-index: 10;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
     }
 
     .brand-mark {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
-      background: var(--accent);
+      background: var(--peach);
       display: grid;
       place-items: center;
       font-weight: 800;
-      color: #FFFFFF;
-      font-size: 1rem;
-      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+      color: var(--peach-text);
+      font-size: 1.05rem;
     }
 
     .brand-title-row {
@@ -87,497 +91,382 @@
 
     .brand h1 {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
-      font-size: 1rem;
+      font-size: 1.05rem;
       font-weight: 800;
       color: var(--text);
     }
 
     .brand span.brand-sub {
       display: block;
-      font-size: 0.7rem;
-      color: var(--accent-dark);
-      font-weight: 700;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .key-status {
       font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 0.66rem;
+      font-size: 0.64rem;
       font-weight: 800;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
-      background: var(--gold-soft);
+      background: var(--warn-bg);
       border: 1px solid #FCD34D;
-      color: #92400E;
+      color: var(--warn-text);
       text-decoration: none;
     }
 
     .key-status.connected {
-      background: #DCFCE7;
+      background: var(--green-soft);
       border-color: #86EFAC;
-      color: #065F46;
+      color: var(--green-dark);
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       flex-wrap: wrap;
-    }
-
-    .ui-switch {
-      display: flex;
-      background: #F3F4F6;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 2px;
-    }
-
-    .ui-switch button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 4px 8px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .ui-switch button.active {
-      background: var(--accent);
-      color: #FFFFFF;
     }
 
     .live-pill {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
-      font-size: 0.68rem;
+      font-size: 0.74rem;
       font-weight: 800;
-      padding: 5px 9px;
+      padding: 6px 11px;
       border-radius: 999px;
-      background: #FEE2E2;
-      border: 1px solid #FCA5A5;
-      color: #B91C1C;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      color: var(--green);
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .live-pill.off {
-      background: #FFFFFF;
-      border-color: var(--border);
-      color: var(--text);
+      color: var(--muted);
     }
 
     .lang-pill {
       font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
-      font-size: 0.68rem;
+      font-size: 0.74rem;
       font-weight: 800;
-      padding: 5px 9px;
+      padding: 6px 11px;
       border-radius: 999px;
-      background: #EEF2FF;
-      border: 1px solid #C7D2FE;
-      color: #3730A3;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .mute-pill {
+      font-size: 0.92rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
       cursor: pointer;
     }
 
     /* ==========================================================================
-       UI 1 (Default — Design 14 Daylight Big Tiles)
+       Responsive Layout Shell (Mobile First + Desktop 2-Column Workspace)
        ========================================================================== */
-    main {
-      flex: 1;
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 12px 14px 175px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 12px 16px 74px;
       gap: 12px;
-      overflow-y: auto;
-      position: relative;
     }
 
-    #ui1Main {
-      max-width: 480px;
-      width: 100%;
-      margin: 0 auto;
+    /* Hero Sales Card + Attached Low Stock Banner */
+    .hero-wrap {
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 8px 22px rgba(26, 117, 68, 0.16);
+      border: 1px solid rgba(26, 117, 68, 0.18);
     }
 
-    .status-badge {
-      background: var(--accent-soft);
-      border: 1px solid #99F6E4;
-      color: var(--accent-dark);
-      padding: 5px 14px;
-      border-radius: 999px;
-      font-size: 0.78rem;
+    .hero-card {
+      background: var(--green);
+      color: #FFFFFF;
+      padding: 18px 16px;
+      text-align: center;
+    }
+
+    .hero-lbl {
+      font-size: 0.88rem;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    .hero-val {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+      font-size: 2.35rem;
+      font-weight: 800;
+      margin: 2px 0;
+      letter-spacing: -0.5px;
+    }
+
+    .hero-count {
+      font-size: 0.9rem;
+      font-weight: 700;
+      opacity: 0.95;
+    }
+
+    .hero-split {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      opacity: 0.88;
+    }
+
+    .low-alert-strip {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      padding: 8px 12px;
+      font-size: 0.8rem;
       font-weight: 700;
       text-align: center;
-      transition: all 0.2s ease;
+      border-top: 1px solid #FDE68A;
     }
 
-    .status-badge.listening {
-      background: #FEE2E2;
-      border-color: #FCA5A5;
-      color: #B91C1C;
-    }
-
-    .status-badge.speaking {
-      background: #DCFCE7;
-      border-color: #86EFAC;
-      color: #065F46;
-    }
-
-    .total-card-1 {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-    }
-
-    .total-card-1 .lbl {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .total-card-1 .val {
-      font-size: 1.75rem;
-      font-weight: 800;
-      color: var(--accent);
-    }
-
-    /* Daylight Dialogue Card */
+    /* Live AI Speech & Status Box */
     .dialogue-card {
-      width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px 16px;
-      min-height: 98px;
+      border-radius: 14px;
+      padding: 11px 14px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-      text-align: left;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
     }
 
     .dialogue-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
-    .user-heard {
-      font-size: 0.8rem;
-      color: var(--muted);
-      font-style: italic;
-      flex: 1;
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--green-dark);
+      background: var(--green-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .status-pill.listening {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .status-pill.speaking {
+      background: #E0F2FE;
+      color: #0369A1;
     }
 
     .replay-btn {
-      background: #F3F4F6;
+      background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 999px;
-      padding: 4px 10px;
+      padding: 3px 9px;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
-      flex-shrink: 0;
     }
 
-    .undo-pill {
-      background: #FEE2E2;
-      border: 1px solid #FCA5A5;
-      color: #B91C1C;
+    .user-heard {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-style: italic;
     }
 
     .ai-reply {
-      font-size: 1.02rem;
+      font-size: 0.96rem;
       font-weight: 700;
-      line-height: 1.5;
+      line-height: 1.45;
       color: var(--text);
     }
 
-    /* 2x2 Big Pastel Action Tiles */
-    .tile-grid {
-      width: 100%;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    /* Transaction Feed Cards (Screenshot Style) */
+    .tab-panel {
+      display: none;
+      flex-direction: column;
       gap: 10px;
     }
 
-    .tile-btn {
-      border: none;
-      border-radius: 18px;
-      padding: 16px 12px;
-      font-family: inherit;
-      font-size: 0.96rem;
-      font-weight: 800;
+    body.tab-home #tabHome,
+    body.tab-stock #tabStock,
+    body.tab-kadan #tabKadan,
+    body.tab-kanakku #tabKanakku {
+      display: flex;
+    }
+
+    body:not(.tab-home) .hero-mobile-only {
+      display: none;
+    }
+
+    .tx-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+
+    .tx-card-body {
+      padding: 13px 15px;
       display: flex;
       flex-direction: column;
+      gap: 6px;
+    }
+
+    .tx-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tx-customer {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .tx-time {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .tx-row-mid {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tx-items-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: #374151;
+      font-weight: 600;
+    }
+
+    .tag-pill {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: #FFFFFF;
+    }
+    .tag-kadan { background: #DC2626; }
+    .tag-cash  { background: #16A34A; }
+    .tag-stock { background: #0D9488; }
+
+    .tx-amt {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .tx-undo-bar {
+      background: #F3F4F6;
+      border-top: 1px solid var(--border);
+      padding: 9px 14px;
+      width: 100%;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #374151;
+      display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: transform 0.12s ease;
     }
+    .tx-undo-bar:hover { background: #E5E7EB; }
 
-    .tile-btn:active { transform: scale(0.97); }
-    .tile-btn .t-ico { font-size: 1.35rem; }
-    .tile-stock  { background: #CCFBF1; color: #0F766E; }
-    .tile-udhaar { background: #FEF3C7; color: #B45309; }
-    .tile-sales  { background: #E0E7FF; color: #3730A3; }
-    .tile-speak  { background: #FCE7F3; color: #9D174D; }
-
-    /* Bottom-Pinned Giant Mic Pill */
-    .mic-dock-1 {
-      width: 100%;
-      margin-top: auto;
-      padding-top: 4px;
-    }
-
-    .mic-wrapper.listening .mic-pill-1 {
-      background: var(--danger);
-      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.35);
-      animation: softPulse 1.4s infinite ease-in-out;
-    }
-
-    @keyframes softPulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.02); }
-    }
-
-    .mic-pill-1 {
-      width: 100%;
-      height: 66px;
-      border-radius: 34px;
-      border: none;
-      background: var(--accent);
+    /* Kadan (Credit) Pending Receivables Banner & Cards */
+    .kadan-banner {
+      background: linear-gradient(135deg, #B91C1C, #DC2626);
       color: #FFFFFF;
-      font-family: inherit;
-      font-size: 1.18rem;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      cursor: pointer;
-      box-shadow: 0 8px 22px rgba(13, 148, 136, 0.3);
-      transition: background 0.16s ease, transform 0.12s ease;
-    }
-
-    .mic-pill-1:active { transform: scale(0.98); }
-
-    /* ==========================================================================
-       UI 2 (Design 1 — Clean Light Warm Cream) & UI 3 (Design 9 — Bold Outline)
-       ========================================================================== */
-    #ui2Main, #ui3Main {
-      display: none;
-      max-width: 480px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    body.ui-mode-2 {
-      background: #FFF8EC;
-      color: #1A1A1A;
-    }
-    body.ui-mode-2 #ui1Main { display: none; }
-    body.ui-mode-2 #ui2Main { display: flex; }
-
-    body.ui-mode-3 {
-      background: #FFE066;
-      color: #111111;
-    }
-    body.ui-mode-3 header {
-      background: #FFFFFF;
-      border-bottom: 3px solid #111111;
-    }
-    body.ui-mode-3 #ui1Main { display: none; }
-    body.ui-mode-3 #ui3Main { display: flex; }
-
-    /* UI 2 Clean Light Elements */
-    .u2-total {
-      width: 100%;
-      background: #1F7A4D;
-      color: #FFFFFF;
-      border-radius: 18px;
-      padding: 18px;
-      text-align: center;
-      box-shadow: 0 8px 20px rgba(31, 122, 77, 0.22);
-    }
-    .u2-total .lbl { font-size: 0.85rem; opacity: 0.9; font-weight: 700; }
-    .u2-total .val { font-size: 2.3rem; font-weight: 800; margin-top: 2px; }
-
-    .circle-mic-btn {
-      width: 86px;
-      height: 86px;
-      border-radius: 50%;
-      border: none;
-      background: #1F7A4D;
-      color: #FFFFFF;
-      font-family: inherit;
-      font-size: 1rem;
-      font-weight: 800;
-      display: grid;
-      place-items: center;
-      margin: 4px auto;
-      cursor: pointer;
-      box-shadow: 0 10px 24px rgba(31, 122, 77, 0.32);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    .circle-mic-btn:active { transform: scale(0.95); }
-    .circle-mic-btn.listening {
-      background: #DC2626;
-      box-shadow: 0 10px 26px rgba(220, 38, 38, 0.42);
-      animation: softPulse 1.3s infinite ease-in-out;
-    }
-
-    .u2-card {
-      width: 100%;
-      background: #FFFFFF;
-      border: 1px solid #EFE4D2;
       border-radius: 16px;
-      padding: 12px 14px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.22);
     }
 
-    .u2-list {
-      width: 100%;
-      background: #FFFFFF;
-      border: 1px solid #EFE4D2;
+    .kadan-banner .lbl { font-size: 0.86rem; font-weight: 700; opacity: 0.94; }
+    .kadan-banner .val {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .list-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 16px;
       overflow: hidden;
     }
 
-    /* UI 3 Bold Outline Neobrutalist Elements */
-    .u3-card {
-      width: 100%;
-      background: #FFFFFF;
-      border: 3px solid #111111;
-      border-radius: 16px;
-      padding: 14px 16px;
-      box-shadow: 4px 4px 0 #111111;
-    }
-
-    .u3-total {
-      text-align: center;
-    }
-    .u3-total .lbl { font-size: 0.85rem; font-weight: 800; }
-    .u3-total .val { font-size: 2.2rem; font-weight: 900; color: #111111; }
-
-    .u3-mic-btn {
-      width: 88px;
-      height: 88px;
-      border-radius: 50%;
-      border: 3px solid #111111;
-      background: #FF5C5C;
-      color: #FFFFFF;
-      font-family: inherit;
-      font-size: 1rem;
-      font-weight: 900;
-      display: grid;
-      place-items: center;
-      margin: 2px auto;
-      cursor: pointer;
-      box-shadow: 4px 4px 0 #111111;
-    }
-    .u3-mic-btn.listening {
-      background: #111111;
-      color: #FFE066;
-      animation: softPulse 1.3s infinite ease-in-out;
-    }
-
-    .pill-row {
-      width: 100%;
+    .list-row {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .pill-chip {
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 13px;
-      border-radius: 999px;
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    body.ui-mode-3 .pill-chip {
-      border: 2px solid #111111;
-      box-shadow: 2px 2px 0 #111111;
-      font-weight: 800;
-    }
-
-    /* ==========================================================================
-       Swipe-Up Statistical Bento Drawer (Clean Daylight)
-       ========================================================================== */
-    .drawer {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 82dvh;
-      background: #FFFFFF;
-      border-top: 1px solid var(--border);
-      border-radius: 26px 26px 0 0;
-      transform: translateY(calc(100% - 62px));
-      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-      z-index: 30;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.12);
-    }
-
-    body.ui-mode-3 .drawer {
-      border-top: 3px solid #111111;
-    }
-
-    .drawer.open { transform: translateY(0); }
-
-    .drawer-handle-area {
-      height: 62px;
-      padding: 8px 20px;
-      display: flex;
-      flex-direction: column;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      cursor: grab;
-      flex-shrink: 0;
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      gap: 10px;
     }
+    .list-row:last-child { border-bottom: none; }
 
-    .pill {
-      width: 44px;
-      height: 5px;
-      border-radius: 99px;
-      background: #D1D5DB;
-      margin-bottom: 6px;
-    }
-
-    .handle-title {
-      font-size: 0.88rem;
+    .low-badge {
+      background: var(--danger-soft);
+      color: var(--danger);
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.72rem;
       font-weight: 800;
-      color: var(--text);
+      margin-left: 6px;
     }
 
-    .drawer-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px 18px 30px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    .ok-badge {
+      background: var(--green-soft);
+      color: var(--green-dark);
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      margin-left: 6px;
+    }
+
+    .wa-btn {
+      text-decoration: none;
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid #86EFAC;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     .kpi-grid {
@@ -587,17 +476,17 @@
     }
 
     .kpi-card {
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 12px 8px;
       text-align: center;
     }
 
     .kpi-val {
-      font-size: 1.18rem;
+      font-size: 1.15rem;
       font-weight: 800;
-      color: var(--accent);
+      color: var(--green);
     }
 
     .kpi-lbl {
@@ -607,60 +496,192 @@
       margin-top: 3px;
     }
 
-    .section-title {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: var(--text);
-      margin-bottom: 8px;
+    .section-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-    }
-
-    .list-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-    }
-
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
       font-size: 0.88rem;
-    }
-    .row:last-child { border-bottom: none; }
-
-    .low-badge {
-      background: #FEE2E2;
-      color: #B91C1C;
-      padding: 2px 8px;
-      border-radius: 8px;
-      font-size: 0.72rem;
       font-weight: 800;
-      margin-left: 6px;
+      margin: 4px 2px 2px;
+    }
+
+    /* Big Promoted Mic Dock (Zero Clutter Suggestion Pills) */
+    .mobile-bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(252, 247, 235, 0.97);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+    }
+
+    .mic-pane {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stock-mini-bar {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .mic-hero-btn {
+      width: 100%;
+      height: 74px;
+      border-radius: 38px;
+      border: none;
+      background: var(--green);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 1.24rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(26, 117, 68, 0.34);
+      transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.2s ease;
+    }
+
+    .mic-hero-btn:active { transform: scale(0.98); }
+
+    .mic-hero-btn .mic-svg {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+    }
+
+    .mic-hero-btn.listening {
+      background: var(--danger);
+      box-shadow: 0 10px 28px rgba(220, 38, 38, 0.42);
+      animation: micPulse 1.3s infinite ease-in-out;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    /* 4-Tab Navigation Bar (Home, Stock, Kadan, Kanakku) */
+    .nav-bar {
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 4px 10px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .nav-btn .nav-ico {
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    .nav-btn.active {
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    /* Desktop / Computer Responsive Breakpoint (>= 900px) */
+    @media (min-width: 900px) {
+      .app-shell {
+        max-width: 1140px;
+        padding: 20px 24px 28px;
+        display: grid;
+        grid-template-columns: 400px 1fr;
+        grid-template-rows: auto 1fr;
+        gap: 18px 24px;
+        align-items: start;
+      }
+
+      .hero-pane {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        position: sticky;
+        top: 76px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      body:not(.tab-home) .hero-mobile-only {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .desktop-nav-slot {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .tabs-pane {
+        grid-column: 2;
+        grid-row: 2;
+      }
+
+      .mobile-bottom-dock {
+        position: static;
+        background: transparent;
+        border-top: none;
+      }
+
+      .mic-pane {
+        padding: 4px 0 0;
+        max-width: none;
+      }
+
+      .nav-bar {
+        max-width: none;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 4px;
+        gap: 4px;
+      }
+
+      .nav-btn {
+        flex-direction: row;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-size: 0.84rem;
+      }
+
+      .nav-btn.active {
+        background: var(--green);
+        color: #FFFFFF;
+      }
     }
 
     /* ==========================================================================
        /admin Voice & AI Control Studio
        ========================================================================== */
-    #annachiView {
-      height: 100dvh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    body.admin-mode {
-      overflow-y: auto;
-      height: auto;
-      background: #F4F6F8;
-    }
-
+    #annachiView { min-height: 100dvh; }
     body.admin-mode #annachiView { display: none; }
 
     #adminView {
@@ -688,18 +709,17 @@
     .admin-card {
       background: #FFFFFF;
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 18px;
       padding: 20px;
       margin-bottom: 16px;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
     }
 
     .admin-card h2 {
       font-size: 1.02rem;
-      color: var(--accent-dark);
+      color: var(--green);
     }
 
     .admin-field {
@@ -732,7 +752,7 @@
     .admin-btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
     .admin-btn-primary {
-      background: var(--accent);
+      background: var(--green);
       color: #FFFFFF;
       border: none;
       padding: 11px 18px;
@@ -742,7 +762,7 @@
     }
 
     .admin-btn-secondary {
-      background: #F3F4F6;
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       padding: 11px 16px;
@@ -753,178 +773,148 @@
     }
   </style>
 </head>
-<body>
+<body class="tab-home">
 
   <div id="annachiView">
-  <header>
-    <div class="brand">
-      <div class="brand-mark">கு</div>
-      <div>
-        <div class="brand-title-row">
-          <h1>KuralDesk AI</h1>
-          <a href="/admin" class="key-status" id="keyBadge" title="Server / Admin Key Status">Key Not Set</a>
+    <header>
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-mark">கு</div>
+          <div>
+            <div class="brand-title-row">
+              <h1>KuralDesk AI</h1>
+              <a href="/admin" class="key-status" id="keyBadge" title="Server / Admin Key Status">Key Not Set</a>
+            </div>
+            <span class="brand-sub" data-i18n="brandSub">அண்ணாச்சி கடை உதவியாளர்</span>
+          </div>
         </div>
-        <span class="brand-sub" id="brandSub" data-i18n="brandSub">அண்ணாச்சி கடை உதவியாளர்</span>
-      </div>
-    </div>
-    <div class="header-actions">
-      <div class="ui-switch" role="group" aria-label="UI Theme Switcher">
-        <button id="btnUi1" class="active" onclick="setUiMode('ui1')">UI 1</button>
-        <button id="btnUi2" onclick="setUiMode('ui2')">UI 2</button>
-        <button id="btnUi3" onclick="setUiMode('ui3')">UI 3</button>
-      </div>
-      <button class="lang-pill" id="langBtn" onclick="toggleLanguage()" title="Switch Language Tamil / English">தமிழ் | EN</button>
-      <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Always Live Mode">🔴 Live</button>
-      <button class="live-pill off" id="muteBtn" onclick="toggleMute()" title="Mute / Unmute Voice">🔊</button>
-    </div>
-  </header>
-
-  <!-- UI 1 (Default — Design 14 Daylight Big Tiles) -->
-  <main id="ui1Main">
-    <div class="status-badge" id="statusBadge" data-i18n="readyStatus">தயார் — பட்டனை அழுத்தி பேசுங்க</div>
-
-    <div class="total-card-1">
-      <span class="lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</span>
-      <span class="val" id="total1">₹0</span>
-    </div>
-
-    <div class="dialogue-card">
-      <div class="dialogue-top">
-        <div class="user-heard" id="userHeard" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
-        <button class="replay-btn undo-pill" id="undoPill1" onclick="undoLastTransaction()" data-i18n="undoBtn" style="display:none;">↩ ரத்து</button>
-        <button class="replay-btn" id="replayBtn" data-i18n="listenBtn">🔊 கேட்க</button>
-      </div>
-      <div class="ai-reply" id="aiReply" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
-    </div>
-
-    <div class="tile-grid" role="group" aria-label="Quick Actions">
-      <button class="tile-btn tile-stock" onclick="runQuickAction('stock')">
-        <span class="t-ico">📦</span>
-        <span data-i18n="tileStock">ஸ்டாக்</span>
-      </button>
-      <button class="tile-btn tile-udhaar" onclick="runQuickAction('udhaar')">
-        <span class="t-ico">📒</span>
-        <span data-i18n="tileUdhaar">கடன்</span>
-      </button>
-      <button class="tile-btn tile-sales" onclick="runQuickAction('sales')">
-        <span class="t-ico">📊</span>
-        <span data-i18n="tileSales">கணக்கு</span>
-      </button>
-      <button class="tile-btn tile-speak" onclick="speakTamil(lastTamilReply)">
-        <span class="t-ico">🔊</span>
-        <span data-i18n="tileSpeak">கேட்க</span>
-      </button>
-    </div>
-
-    <div class="mic-dock-1 mic-wrapper" id="micWrapper">
-      <button class="mic-pill-1" id="micBtn" aria-label="Tap to Speak">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08a6.993 6.993 0 0 0 5.91-5.78c.1-.6-.39-1.14-1-1.14z"/>
-        </svg>
-        <span id="micLabel" data-i18n="micSpeak">பேசுங்க</span>
-      </button>
-    </div>
-  </main>
-
-  <!-- UI 2 (Design 1 — Clean Light Warm Cream) -->
-  <main id="ui2Main">
-    <div class="u2-total">
-      <div class="lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</div>
-      <div class="val" id="total2">₹0</div>
-    </div>
-
-    <button class="circle-mic-btn" id="mic2" aria-label="Tap to Speak" data-i18n="micShort">பேசு</button>
-    <div id="prompt2" style="font-size:0.82rem;font-weight:700;color:#1F7A4D;" data-i18n="tapMic">மைக்கை தட்டுங்க</div>
-
-    <div class="u2-card">
-      <div id="heard2" style="font-size:0.78rem;color:var(--muted);font-style:italic;" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
-      <div id="reply2" style="font-size:1rem;font-weight:700;margin-top:4px;" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
-    </div>
-
-    <div class="u2-list" id="salesList2"></div>
-
-    <div class="pill-row">
-      <button class="pill-chip" onclick="runQuickAction('stock')" data-i18n="tileStock">ஸ்டாக்</button>
-      <button class="pill-chip" onclick="runQuickAction('udhaar')" data-i18n="tileUdhaar">கடன்</button>
-      <button class="pill-chip" onclick="runQuickAction('sales')" data-i18n="tileSales">கணக்கு</button>
-      <button class="pill-chip undo-pill" id="undoPill2" onclick="undoLastTransaction()" data-i18n="undoBtn" style="display:none;">↩ ரத்து</button>
-      <button class="pill-chip" onclick="speakTamil(lastTamilReply)" data-i18n="listenBtn">🔊 கேட்க</button>
-    </div>
-  </main>
-
-  <!-- UI 3 (Design 9 — Bold Outline Neobrutalist) -->
-  <main id="ui3Main">
-    <div class="u3-card u3-total">
-      <div class="lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</div>
-      <div class="val" id="total3">₹0</div>
-    </div>
-
-    <button class="u3-mic-btn" id="mic3" aria-label="Tap to Speak" data-i18n="micShort">பேசு</button>
-    <div id="prompt3" style="font-size:0.84rem;font-weight:800;" data-i18n="tapMic">மைக்கை தட்டுங்க</div>
-
-    <div class="u3-card">
-      <div id="heard3" style="font-size:0.78rem;color:var(--muted);font-style:italic;" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
-      <div id="reply3" style="font-size:1rem;font-weight:800;margin-top:4px;" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
-    </div>
-
-    <div class="u3-card" style="padding:0;overflow:hidden;" id="salesList3"></div>
-
-    <div class="pill-row">
-      <button class="pill-chip" onclick="runQuickAction('stock')" data-i18n="tileStock">ஸ்டாக்</button>
-      <button class="pill-chip" onclick="runQuickAction('udhaar')" data-i18n="tileUdhaar">கடன்</button>
-      <button class="pill-chip" onclick="runQuickAction('sales')" data-i18n="tileSales">கணக்கு</button>
-      <button class="pill-chip undo-pill" id="undoPill3" onclick="undoLastTransaction()" data-i18n="undoBtn" style="display:none;">↩ ரத்து</button>
-      <button class="pill-chip" onclick="speakTamil(lastTamilReply)" data-i18n="listenBtn">🔊 கேட்க</button>
-    </div>
-  </main>
-
-  <!-- Swipe-Up Statistical Bento Drawer -->
-  <section class="drawer" id="drawer">
-    <div class="drawer-handle-area" id="drawerHandle">
-      <div class="pill"></div>
-      <div class="handle-title" id="handleTitle" data-i18n="drawerClosed">▲ கடை கணக்கு &amp; ஸ்டாக் (மேலே இழுக்கவும்)</div>
-    </div>
-
-    <div class="drawer-body">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-val" id="kpiSales">₹0</div>
-          <div class="kpi-lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</div>
+        <div class="header-actions">
+          <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Live Mode">● நேரலை (Live)</button>
+          <button class="lang-pill" id="langBtn" onclick="toggleLanguage()" title="Switch Tamil / English">த | EN</button>
+          <button class="mute-pill" id="muteBtn" onclick="toggleMute()" title="Mute / Unmute Voice">🔊</button>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val" id="kpiUdhaar" style="color:#DC2626;">₹0</div>
-          <div class="kpi-lbl" data-i18n="totalUdhaarLbl">மொத்த கடன்</div>
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <!-- Left Sticky Pane on Desktop / Top Hero on Mobile Home -->
+      <div class="hero-pane">
+        <div class="hero-mobile-only">
+          <div class="hero-wrap">
+            <div class="hero-card">
+              <div class="hero-lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</div>
+              <div class="hero-val" id="heroTotal">₹0</div>
+              <div class="hero-count" id="heroCount">0 விற்பனைகள்</div>
+              <div class="hero-split" id="heroSplit">ரொக்கம் (Cash): ₹0 • கடன் (Credit): ₹0</div>
+            </div>
+            <div class="low-alert-strip" id="heroLowAlert" style="display:none;"></div>
+          </div>
+
+          <div class="dialogue-card">
+            <div class="dialogue-top">
+              <span class="status-pill" id="statusBadge" data-i18n="readyStatus">தயார் — தட்டிப் பேசுங்க</span>
+              <button class="replay-btn" id="replayBtn" data-i18n="listenBtn">🔊 கேட்க</button>
+            </div>
+            <div class="user-heard" id="userHeard" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+            <div class="ai-reply" id="aiReply" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
+          </div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-val" id="kpiBills" style="color:#059669;">0</div>
-          <div class="kpi-lbl" data-i18n="billsLbl">பில்கள்</div>
+
+        <!-- Mic Pane (Docked on Mobile, Sticky inside Left Pane on Desktop) -->
+        <div class="mobile-bottom-dock" id="micDockHost">
+          <div class="mic-pane">
+            <div class="stock-mini-bar" id="micStockSummary">📦 ஸ்டாக்: 0 குறைவு • 5 சரி</div>
+            <button class="mic-hero-btn" id="micBtn" aria-label="Tap to Speak">
+              <svg class="mic-svg" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08a6.993 6.993 0 0 0 5.91-5.78c.1-.6-.39-1.14-1-1.14z"/>
+              </svg>
+              <span id="micLabel" data-i18n="micSpeak">தட்டிப் பேசுங்க</span>
+            </button>
+          </div>
+          <nav class="nav-bar" id="mobileNavSlot" aria-label="Primary Tabs">
+            <button class="nav-btn active" id="navHome" onclick="switchTab('home')">
+              <span class="nav-ico">🏠</span>
+              <span data-i18n="navHome">முகப்பு</span>
+            </button>
+            <button class="nav-btn" id="navStock" onclick="switchTab('stock')">
+              <span class="nav-ico">📦</span>
+              <span data-i18n="navStock">ஸ்டாக்</span>
+            </button>
+            <button class="nav-btn" id="navKadan" onclick="handleKadanTabClick()">
+              <span class="nav-ico">💳</span>
+              <span data-i18n="navKadan">கடன்</span>
+            </button>
+            <button class="nav-btn" id="navKanakku" onclick="switchTab('kanakku')">
+              <span class="nav-ico">📄</span>
+              <span data-i18n="navKanakku">கணக்கு</span>
+            </button>
+          </nav>
         </div>
       </div>
 
-      <div id="stockSection">
-        <div class="section-title"><span data-i18n="stockSectionTitle">📦 இருப்பு (Live Stock)</span><span data-i18n="stockQtyHeader">விலை / அளவு</span></div>
-        <div class="list-box" id="stockList"></div>
-      </div>
+      <!-- Desktop Top Nav Bar (Synced seamlessly across responsive breakpoints) -->
+      <div class="desktop-nav-slot" id="desktopNavHost" style="display:none;"></div>
 
-      <div id="udhaarSection">
-        <div class="section-title"><span data-i18n="udhaarSectionTitle">📒 கடன் விவரம் (Udhaar)</span><span data-i18n="balanceHeader">பாக்கி</span></div>
-        <div class="list-box" id="udhaarList"></div>
-      </div>
+      <!-- Main Tab Views (Home Feed / Stock / Kadan / Kanakku) -->
+      <div class="tabs-pane">
+        <!-- HOME TAB -->
+        <section class="tab-panel" id="tabHome">
+          <div id="homeTxCards"></div>
+        </section>
 
-      <div>
-        <div class="section-title">
-          <span data-i18n="recentSectionTitle">🕒 சமீபத்திய பதிவுகள்</span>
-          <button onclick="exportCsv()" style="background:none;border:1px solid var(--border);color:var(--accent-dark);border-radius:8px;padding:2px 8px;font-size:0.74rem;font-weight:700;cursor:pointer;">📥 CSV</button>
-        </div>
-        <div class="list-box" id="txList"></div>
-      </div>
+        <!-- STOCK TAB -->
+        <section class="tab-panel" id="tabStock">
+          <div class="section-head">
+            <span data-i18n="stockSectionTitle">📦 இருப்பு (Live Stock)</span>
+            <span data-i18n="stockQtyHeader">விலை / அளவு</span>
+          </div>
+          <div class="list-box" id="stockList"></div>
+        </section>
 
-      <div id="convSection">
-        <div class="section-title"><span data-i18n="convSectionTitle">💬 உரையாடல் பதிவு (Voice Log)</span><span data-i18n="timeHeader">நேரம்</span></div>
-        <div class="list-box" id="convList"></div>
+        <!-- KADAN (CREDIT RECEIVABLES) TAB -->
+        <section class="tab-panel" id="tabKadan">
+          <div class="kadan-banner">
+            <div class="lbl" id="kadanBannerLbl" data-i18n="kadanBannerLbl">இன்னும் வர வேண்டிய மொத்த கடன்</div>
+            <div class="val" id="kadanBannerVal">₹0</div>
+          </div>
+          <div class="section-head">
+            <span data-i18n="udhaarSectionTitle">💳 கடன் விவரம் (Pending Credit)</span>
+            <span data-i18n="balanceHeader">பாக்கி</span>
+          </div>
+          <div class="list-box" id="udhaarList"></div>
+        </section>
+
+        <!-- KANAKKU (ACCOUNTS & VOICE LOG) TAB -->
+        <section class="tab-panel" id="tabKanakku">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-val" id="kpiSales">₹0</div>
+              <div class="kpi-lbl" data-i18n="todaySalesLbl">இன்றைய விற்பனை</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val" id="kpiUdhaar" style="color:var(--danger);">₹0</div>
+              <div class="kpi-lbl" data-i18n="totalUdhaarLbl">மொத்த கடன்</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val" id="kpiBills" style="color:var(--green);">0</div>
+              <div class="kpi-lbl" data-i18n="billsLbl">பில்கள்</div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <span data-i18n="recentSectionTitle">🕒 சமீபத்திய பதிவுகள்</span>
+            <button onclick="exportCsv()" style="background:#FFF;border:1px solid var(--border);color:var(--green);border-radius:8px;padding:3px 9px;font-size:0.74rem;font-weight:800;cursor:pointer;">📥 CSV</button>
+          </div>
+          <div class="list-box" id="txList"></div>
+
+          <div class="section-head">
+            <span data-i18n="convSectionTitle">💬 உரையாடல் பதிவு (Voice Log)</span>
+            <span data-i18n="timeHeader">நேரம்</span>
+          </div>
+          <div class="list-box" id="convList"></div>
+        </section>
       </div>
     </div>
-  </section>
   </div>
 
   <!-- ==================== /ADMIN VOICE & AI CONTROL STUDIO ==================== -->
@@ -983,14 +973,6 @@
 
     <div class="admin-card">
       <h2>2. Conversational LLM Brain &amp; Persona</h2>
-      <div class="admin-field">
-        <label>Counter Screen Layout</label>
-        <select id="cfgUiMode">
-          <option value="ui1">UI 1 — Daylight Big Tiles (Recommended)</option>
-          <option value="ui2">UI 2 — Clean Light Warm Cream</option>
-          <option value="ui3">UI 3 — Bold Outline Neobrutalist</option>
-        </select>
-      </div>
       <div class="admin-field">
         <label>Primary LLM Provider</label>
         <select id="cfgProvider">
@@ -1067,8 +1049,8 @@
     const uiStrings = {
       ta: {
         brandSub: "அண்ணாச்சி கடை உதவியாளர்",
-        readyStatus: "தயார் — பட்டனை அழுத்தி பேசுங்க",
-        listeningStatus: "🎙️ பேசுங்க அண்ணாச்சி...",
+        readyStatus: "தயார் — தட்டிப் பேசுங்க",
+        listeningStatus: "🎙️ கேட்கிறேன் அண்ணாச்சி...",
         speakingStatus: "🔊 AI தமிழில் பேசுகிறது...",
         processingStatus: "⚡ கணக்கு போடுகிறது...",
         todaySalesLbl: "இன்றைய விற்பனை",
@@ -1076,22 +1058,17 @@
         billsLbl: "பில்கள்",
         sampleHeard: 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"',
         welcomeReply: "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?",
-        undoBtn: "↩ ரத்து",
         listenBtn: "🔊 கேட்க",
-        tileStock: "ஸ்டாக்",
-        tileUdhaar: "கடன்",
-        tileSales: "கணக்கு",
-        tileSpeak: "கேட்க",
-        micSpeak: "பேசுங்க",
-        micListening: "கேட்கிறேன்...",
-        micShort: "பேசு",
-        micListeningShort: "கேட்க...",
-        tapMic: "மைக்கை தட்டுங்க",
-        drawerClosed: "▲ கடை கணக்கு & ஸ்டாக் (மேலே இழுக்கவும்)",
-        drawerOpen: "▼ கீழே தள்ளவும் (Close Ledger)",
+        micSpeak: "தட்டிப் பேசுங்க",
+        micListening: "கேட்கிறேன்... பேசுங்க",
+        navHome: "முகப்பு",
+        navStock: "ஸ்டாக்",
+        navKadan: "கடன்",
+        navKanakku: "கணக்கு",
+        kadanBannerLbl: "இன்னும் வர வேண்டிய மொத்த கடன்",
         stockSectionTitle: "📦 இருப்பு (Live Stock)",
         stockQtyHeader: "விலை / அளவு",
-        udhaarSectionTitle: "📒 கடன் விவரம் (Udhaar)",
+        udhaarSectionTitle: "💳 கடன் விவரம் (Pending Credit)",
         balanceHeader: "பாக்கி",
         recentSectionTitle: "🕒 சமீபத்திய பதிவுகள்",
         convSectionTitle: "💬 உரையாடல் பதிவு (Voice Log)",
@@ -1099,37 +1076,90 @@
       },
       en: {
         brandSub: "Annachi Smart Store Assistant",
-        readyStatus: "Ready — Tap Mic & Speak",
+        readyStatus: "Ready — Tap & Speak",
         listeningStatus: "🎙️ Listening Annachi...",
         speakingStatus: "🔊 AI Speaking...",
         processingStatus: "⚡ Calculating...",
         todaySalesLbl: "Today's Sales",
         totalUdhaarLbl: "Total Udhaar",
         billsLbl: "Bills",
-        sampleHeard: 'Try: "How much Ponni rice is in stock?"',
+        sampleHeard: 'Try: "How much Ponni rice stock is left?"',
         welcomeReply: "Vanakkam Annachi! What bill should I write, or want a stock check?",
-        undoBtn: "↩ Undo",
         listenBtn: "🔊 Replay",
-        tileStock: "Stock",
-        tileUdhaar: "Udhaar",
-        tileSales: "Sales",
-        tileSpeak: "Replay",
-        micSpeak: "Speak",
+        micSpeak: "Tap to Speak",
         micListening: "Listening...",
-        micShort: "Talk",
-        micListeningShort: "Listen",
-        tapMic: "Tap mic to speak",
-        drawerClosed: "▲ Shop Ledger & Stock (Swipe Up)",
-        drawerOpen: "▼ Swipe Down (Close Ledger)",
+        navHome: "Home",
+        navStock: "Stock",
+        navKadan: "Kadan",
+        navKanakku: "Kanakku",
+        kadanBannerLbl: "Total Pending Credit to Collect",
         stockSectionTitle: "📦 Live Stock",
         stockQtyHeader: "Price / Qty",
-        udhaarSectionTitle: "📒 Udhaar Credit Ledger",
-        balanceHeader: "Balance",
+        udhaarSectionTitle: "💳 Credit Ledger (Udhaar)",
+        balanceHeader: "Pending",
         recentSectionTitle: "🕒 Recent Bills",
         convSectionTitle: "💬 Voice Conversation Log",
         timeHeader: "Time"
       }
     };
+
+    let activeTab = "home";
+
+    function switchTab(tab) {
+      activeTab = (tab === "stock" || tab === "kadan" || tab === "kanakku") ? tab : "home";
+      document.body.classList.remove("tab-home", "tab-stock", "tab-kadan", "tab-kanakku");
+      document.body.classList.add(`tab-${activeTab}`);
+      document.getElementById("navHome")?.classList.toggle("active", activeTab === "home");
+      document.getElementById("navStock")?.classList.toggle("active", activeTab === "stock");
+      document.getElementById("navKadan")?.classList.toggle("active", activeTab === "kadan");
+      document.getElementById("navKanakku")?.classList.toggle("active", activeTab === "kanakku");
+      if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /**
+     * Handles clicking the "கடன் (Kadan)" tab or asking for total pending receivables by voice:
+     * sums pending udhaar, sorts customers highest-first, switches to Kadan ledger, and speaks TTS summary.
+     */
+    function handleKadanTabClick(speakSummary = true) {
+      const sortedEntries = Object.entries(state.udhaar || {})
+        .filter(([, amt]) => Number(amt) > 0)
+        .sort((a, b) => Number(b[1]) - Number(a[1]));
+      const totalPending = sortedEntries.reduce((sum, [, amt]) => sum + Number(amt), 0);
+
+      switchTab("kadan");
+      renderLedger();
+
+      if (!speakSummary) return;
+
+      if (currentLang === "en") {
+        if (totalPending <= 0) {
+          speakTamil("Total Pending Credit to Collect: ₹0", "Annachi, there is no pending credit to collect right now!");
+        } else {
+          const topList = sortedEntries.slice(0, 3).map(([name, amt]) => `${name} ${amt} rupees`).join(", ");
+          speakTamil(
+            `Total Pending Credit to Collect: ₹${totalPending}`,
+            `Annachi, a total of ${totalPending} rupees credit is pending from ${sortedEntries.length} customers. ${topList}.`
+          );
+        }
+      } else {
+        if (totalPending <= 0) {
+          speakTamil(
+            "இன்னும் வர வேண்டிய மொத்த கடன்: ₹0",
+            "அண்ணாச்சி, இப்போ எந்தக் கடன் பாக்கியும் இல்லை!"
+          );
+        } else {
+          const countWord = numberToTamilWords(sortedEntries.length);
+          const totalWord = numberToTamilWords(totalPending);
+          const topListTamil = sortedEntries.slice(0, 3)
+            .map(([name, amt]) => `${name} ${numberToTamilWords(amt)} ரூபாய்`)
+            .join(", ");
+          speakTamil(
+            `இன்னும் வர வேண்டிய மொத்த கடன்: ₹${totalPending}`,
+            `அண்ணாச்சி, மொத்தம் ${countWord} பேர்கிட்ட இருந்து ${totalWord} ரூபாய் கடன் வர வேண்டி இருக்கு. ${topListTamil}.`
+          );
+        }
+      }
+    }
 
     function setLanguage(lang) {
       currentLang = lang === "en" ? "en" : "ta";
@@ -1142,51 +1172,32 @@
       });
       const langBtn = document.getElementById("langBtn");
       if (langBtn) {
-        langBtn.textContent = currentLang === "ta" ? "தமிழ் | en" : "ta | EN";
+        langBtn.textContent = currentLang === "ta" ? "த | EN" : "TA | EN";
       }
       if (recognition) {
         recognition.lang = currentLang === "en" ? "en-IN" : "ta-IN";
       }
+      renderLedger();
     }
 
     function toggleLanguage() {
       setLanguage(currentLang === "ta" ? "en" : "ta");
     }
 
-    function runQuickAction(kind) {
-      const commands = {
-        ta: {
-          stock: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?",
-          udhaar: "முருகனுக்கு 5 கிலோ பொன்னி அரிசி, அரை கிலோ துவரம் பருப்பு, ஒரு கட்டு கீரை கடன் எழுது",
-          sales: "இன்னைக்கு மொத்த வியாபாரம் எவ்ளோ?"
-        },
-        en: {
-          stock: "How much Ponni rice stock is left?",
-          udhaar: "Record 5 kg Ponni rice and half kg toor dal udhaar for Murugan",
-          sales: "What is today's total sales and udhaar summary?"
-        }
-      };
-      const cmd = (commands[currentLang] || commands.ta)[kind];
-      if (cmd) processCommand(cmd);
-    }
-
     let undoPillTimer = null;
+    let undoActive = false;
 
     function showUndoPill() {
       clearTimeout(undoPillTimer);
-      ["undoPill1", "undoPill2", "undoPill3"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = "inline-block";
-      });
+      undoActive = true;
+      renderLedger();
       undoPillTimer = setTimeout(hideUndoPill, 10000);
     }
 
     function hideUndoPill() {
       clearTimeout(undoPillTimer);
-      ["undoPill1", "undoPill2", "undoPill3"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = "none";
-      });
+      undoActive = false;
+      renderLedger();
     }
 
     function pushUndoSnapshot() {
@@ -1236,61 +1247,132 @@
      * Renders KPI totals, live inventory rows, udhaar balances, and recent transactions.
      */
     function renderLedger() {
-      const salesText = `₹${state.todaySales}`;
-      document.getElementById("kpiSales").textContent = salesText;
-      ["total1", "total2", "total3"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = salesText;
-      });
-      const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
-      document.getElementById("kpiUdhaar").textContent = `₹${totalUdhaar}`;
-      document.getElementById("kpiBills").textContent = state.billCount;
+      const invArr = Object.values(state.inventory);
+      const lowItems = invArr.filter(i => i.qty <= i.low);
+      const okCount = invArr.length - lowItems.length;
 
-      document.getElementById("stockList").innerHTML = Object.values(state.inventory).map(item => `
-        <div class="row">
+      // Compute cash vs credit totals cleanly
+      const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + Number(b), 0);
+      const creditSalesSum = state.transactions
+        .filter(tx => tx.type === "SALE_UDHAAR" || /கடன்/.test(tx.desc || ""))
+        .reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+      const cashSalesSum = Math.max(0, state.todaySales - creditSalesSum);
+
+      const salesFormatted = `₹${Number(state.todaySales).toLocaleString("en-IN")}`;
+      const heroTotal = document.getElementById("heroTotal");
+      const heroCount = document.getElementById("heroCount");
+      const heroSplit = document.getElementById("heroSplit");
+      const heroLowAlert = document.getElementById("heroLowAlert");
+      const micStockSummary = document.getElementById("micStockSummary");
+
+      if (heroTotal) heroTotal.textContent = salesFormatted;
+      if (heroCount) heroCount.textContent = currentLang === "en" ? `${state.billCount} Sales` : `${state.billCount} விற்பனைகள்`;
+      if (heroSplit) {
+        heroSplit.textContent = `ரொக்கம் (Cash): ₹${cashSalesSum.toLocaleString("en-IN")} • கடன் (Credit): ₹${creditSalesSum.toLocaleString("en-IN")}`;
+      }
+      if (heroLowAlert) {
+        if (lowItems.length) {
+          heroLowAlert.style.display = "block";
+          const first = lowItems[0];
+          heroLowAlert.textContent = currentLang === "en"
+            ? `⚠️ ${first.name} stock low (${first.qty} ${first.unit})`
+            : `⚠️ ${first.name} ஸ்டாக் குறைவு (${first.qty} ${first.unit})`;
+        } else {
+          heroLowAlert.style.display = "none";
+        }
+      }
+      if (micStockSummary) {
+        micStockSummary.textContent = currentLang === "en"
+          ? `📦 Stock: ${lowItems.length} low • ${okCount} healthy`
+          : `📦 ஸ்டாக்: ${lowItems.length} குறைவு • ${okCount} சரி`;
+      }
+
+      document.getElementById("kpiSales").textContent = salesFormatted;
+      document.getElementById("kpiUdhaar").textContent = `₹${totalUdhaar.toLocaleString("en-IN")}`;
+      document.getElementById("kpiBills").textContent = state.billCount;
+      if (document.getElementById("kadanBannerVal")) {
+        document.getElementById("kadanBannerVal").textContent = `₹${totalUdhaar.toLocaleString("en-IN")}`;
+      }
+
+      // Render Home Screen Transaction Cards (matching screenshot layout + 10s Undo strip)
+      const homeCardsEl = document.getElementById("homeTxCards");
+      if (homeCardsEl) {
+        homeCardsEl.innerHTML = state.transactions.length
+          ? state.transactions.slice(0, 8).map((tx, idx) => {
+              const isKadan = tx.type === "SALE_UDHAAR" || /கடன்/.test(tx.desc || "");
+              const isRestock = tx.type === "ADD_STOCK" || tx.type === "UDHAAR_PAID" || /வரவு/.test(tx.desc || "");
+              const tagClass = isKadan ? "tag-kadan" : isRestock ? "tag-stock" : "tag-cash";
+              const tagText = isKadan ? (currentLang === "en" ? "Credit" : "கடன்")
+                            : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
+                            : (currentLang === "en" ? "Cash" : "ரொக்கம்");
+              const title = tx.customer || (isRestock ? "ஸ்டாக் வரவு" : "ரொக்க விற்பனை");
+              const itemsText = Array.isArray(tx.items) && tx.items.length
+                ? tx.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
+                : tx.desc;
+              const undoStrip = (idx === 0 && undoActive && state.undoStack.length)
+                ? `<button class="tx-undo-bar" onclick="undoLastTransaction()">${currentLang === "en" ? "10-sec ↺ Undo Last Bill" : "10-வினாடி ↺ ரத்துசெய்"}</button>`
+                : "";
+              return `
+                <div class="tx-card">
+                  <div class="tx-card-body">
+                    <div class="tx-row-top">
+                      <span class="tx-customer">${title}</span>
+                      <span class="tx-time">${tx.time || ""}</span>
+                    </div>
+                    <div class="tx-row-mid">
+                      <div class="tx-items-wrap">
+                        <span>${itemsText}</span>
+                        <span class="tag-pill ${tagClass}">${tagText}</span>
+                      </div>
+                      <span class="tx-amt">${tx.amount ? `₹${Number(tx.amount).toLocaleString("en-IN")}` : "✓"}</span>
+                    </div>
+                  </div>
+                  ${undoStrip}
+                </div>`;
+            }).join("")
+          : `<div class="tx-card"><div class="tx-card-body" style="text-align:center;color:var(--muted);font-size:0.86rem;">
+              ${currentLang === "en" ? "No sales yet today — tap the mic below to record your first bill." : "இன்னும் விற்பனை பதிவு இல்லை — கீழே உள்ள மைக்கைத் தட்டிப் பேசுங்க."}
+            </div></div>`;
+      }
+
+      // Render Stock List
+      document.getElementById("stockList").innerHTML = invArr.map(item => `
+        <div class="list-row">
           <div>
             <strong>${item.name}</strong>
-            ${item.qty <= item.low ? '<span class="low-badge">கம்மி</span>' : ''}
+            ${item.qty <= item.low ? '<span class="low-badge">குறைவு</span>' : '<span class="ok-badge">சரி</span>'}
           </div>
           <div>₹${item.price} • <strong>${item.qty} ${item.unit}</strong></div>
         </div>
       `).join("");
 
-      const entries = Object.entries(state.udhaar);
+      // Render Kadan List sorted highest pending first
+      const entries = Object.entries(state.udhaar || {})
+        .filter(([, amt]) => Number(amt) > 0)
+        .sort((a, b) => Number(b[1]) - Number(a[1]));
       document.getElementById("udhaarList").innerHTML = entries.length
         ? entries.map(([person, amt]) => {
-            const msg = encodeURIComponent(`வணக்கம் ${person}, அண்ணாச்சி கடையில ₹${amt} பாக்கி இருக்குங்க. வசதிப்படும் போது கொடுத்துடுங்க.`);
+            const msg = encodeURIComponent(`வணக்கம் ${person}, அண்ணாச்சி கடையில ₹${amt} கடன் பாக்கி இருக்குங்க. வசதிப்படும் போது கொடுத்துடுங்க.`);
             return `
-            <div class="row">
+            <div class="list-row">
               <strong>${person}</strong>
               <div style="display:flex;align-items:center;gap:10px;">
-                <span style="color:#DC2626; font-weight:800;">₹${amt}</span>
-                <a href="https://wa.me/?text=${msg}" target="_blank" rel="noopener" title="WhatsApp Reminder" style="text-decoration:none;font-size:1rem;">📲</a>
+                <span style="color:var(--danger); font-weight:800;">₹${Number(amt).toLocaleString("en-IN")}</span>
+                <a class="wa-btn" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">📲 WhatsApp</a>
               </div>
             </div>`;
           }).join("")
-        : `<div class="row" style="color:var(--muted);">கடன் பாக்கி இல்லை</div>`;
+        : `<div class="list-row" style="color:var(--muted);">${currentLang === "en" ? "No pending credit right now." : "கடன் பாக்கி இல்லை!"}</div>`;
 
-      const txHtml = state.transactions.length
-        ? state.transactions.slice(0, 6).map(tx => `
-            <div class="row">
+      // Render Kanakku Full Transactions List
+      document.getElementById("txList").innerHTML = state.transactions.length
+        ? state.transactions.slice(0, 15).map(tx => `
+            <div class="list-row">
               <span>${tx.desc}</span>
-              <span style="color:var(--muted); font-size:0.8rem;">${tx.time}</span>
+              <span style="color:var(--muted); font-size:0.78rem; white-space:nowrap;">${tx.time || ""}</span>
             </div>
           `).join("")
-        : `<div class="row" style="color:var(--muted);">பில்கள் இல்லை</div>`;
-
-      document.getElementById("txList").innerHTML = txHtml;
-      const miniTxHtml = state.transactions.length
-        ? state.transactions.slice(0, 3).map(tx => `
-            <div class="row">
-              <span>${tx.desc}</span>
-              <span style="color:var(--muted); font-size:0.78rem;">${tx.time}</span>
-            </div>
-          `).join("")
-        : `<div class="row" style="color:var(--muted);">இன்னும் விற்பனை பதிவு இல்லை</div>`;
-      if (document.getElementById("salesList2")) document.getElementById("salesList2").innerHTML = miniTxHtml;
-      if (document.getElementById("salesList3")) document.getElementById("salesList3").innerHTML = miniTxHtml;
+        : `<div class="list-row" style="color:var(--muted);">பில்கள் இல்லை</div>`;
     }
 
     let currentAudio = null;
@@ -1480,7 +1562,9 @@
     function updateAlwaysLiveUI() {
       const btn = document.getElementById("alwaysLiveBtn");
       if (!btn) return;
-      btn.textContent = alwaysLive ? "🔴 Live" : "⚪ Tap";
+      btn.textContent = alwaysLive
+        ? (currentLang === "en" ? "● Live" : "● நேரலை (Live)")
+        : (currentLang === "en" ? "⚪ Tap" : "⚪ தட்டிப் பேசு");
       btn.classList.toggle("off", !alwaysLive);
     }
 
@@ -1558,10 +1642,8 @@
       if (!overrideCfg) {
         pushChatHistory("assistant", displayText, { spokenText, ...meta });
       }
-      ["aiReply", "reply2", "reply3"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el && !overrideCfg) el.textContent = displayText;
-      });
+      const replyEl = document.getElementById("aiReply");
+      if (replyEl && !overrideCfg) replyEl.textContent = displayText;
       const badge = document.getElementById("statusBadge");
       const dict = uiStrings[currentLang];
 
@@ -1582,12 +1664,8 @@
         isSpeaking = speaking;
         if (badge) {
           badge.textContent = speaking ? dict.speakingStatus : dict.readyStatus;
-          badge.className = speaking ? "status-badge speaking" : "status-badge";
+          badge.className = speaking ? "status-pill speaking" : "status-pill";
         }
-        ["prompt2", "prompt3"].forEach(id => {
-          const p = document.getElementById(id);
-          if (p) p.textContent = speaking ? dict.speakingStatus : dict.tapMic;
-        });
 
         if (!speaking && !overrideCfg && (pendingContext !== null || (alwaysLive && liveSessionActive))) {
           autoMicTimer = setTimeout(() => startMicSafe(), 350);
@@ -1712,20 +1790,19 @@
      */
     function executeUiCommand(uiCommand) {
       switch (uiCommand) {
+        case "TAB_HOME":
         case "CLOSE_LEDGER":
-          toggleDrawer(false);
+          switchTab("home");
           return false;
+        case "TAB_STOCK":
+          switchTab("stock");
+          return false;
+        case "TAB_KADAN":
+          switchTab("kadan");
+          return false;
+        case "TAB_KANAKKU":
         case "OPEN_LEDGER":
-          toggleDrawer(true);
-          return false;
-        case "SWITCH_UI_1":
-          setUiMode("ui1");
-          return false;
-        case "SWITCH_UI_2":
-          setUiMode("ui2");
-          return false;
-        case "SWITCH_UI_3":
-          setUiMode("ui3");
+          switchTab("kanakku");
           return false;
         case "STOP_SPEAKING":
           ttsPlaybackSeq++;
@@ -1737,19 +1814,11 @@
           if ("speechSynthesis" in window) window.speechSynthesis.cancel();
           isSpeaking = false;
           document.getElementById("statusBadge").textContent = "🔇 அமைதி (Muted)";
-          document.getElementById("statusBadge").className = "status-badge";
-          ["prompt2", "prompt3"].forEach(id => {
-            const p = document.getElementById(id);
-            if (p) p.textContent = "🔇 அமைதி";
-          });
+          document.getElementById("statusBadge").className = "status-pill";
           return true;
         case "CLEAR_SCREEN":
           pendingContext = null;
-          const defHeard = uiStrings[currentLang].sampleHeard;
-          ["userHeard", "heard2", "heard3"].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = defHeard;
-          });
+          document.getElementById("userHeard").textContent = uiStrings[currentLang].sampleHeard;
           return false;
         case "RESET_DB":
           state = structuredClone(defaultState);
@@ -1770,8 +1839,8 @@
     }
 
     /**
-     * Zero-latency (~10ms) local fast-path for voice drawer control, pending follow-ups,
-     * stock queries, restocks, daily summaries, time/date, undo, and clear sales.
+     * Zero-latency (~10ms) local fast-path for navigation, Kadan pending receivables,
+     * stock queries, restocks, daily summaries, time/date, undo, and sales.
      * @param {string} cleanedText - Deduplicated transcript.
      * @returns {boolean} True if handled locally.
      */
@@ -1779,41 +1848,29 @@
       const lower = cleanedText.toLowerCase().trim();
       const now = new Date();
       const nowTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const isLedgerOpen = drawer.classList.contains("open");
 
-      // 0A. Voice Control: Open / Close Ledger Drawer, UI Switch, Mute, Clear
-      if (/கணக்கு திற|ஸ்டாக் திற|கணக்கு காட்டு|ஸ்டாக் காட்டு|open ledger|open stock|show ledger|show stock|ledger open|mela thooku|மேலே இழு/i.test(lower)) {
+      // 0A. Voice Navigation: Home, Stock, Kadan, Kanakku, Mute, Clear
+      if (/கடன்\s*(பாக்கி|எவ்வளவு|வர\s*வேண்டி|விவரம்|காட்டு|லிஸ்ட்|திற)|total\s*pending|pending\s*credit|kadan\s*(list|balance|show)/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("OPEN_LEDGER");
-        speakTamil("சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.", "சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.");
+        handleKadanTabClick(true);
         return true;
       }
-      if (
-        /கணக்கு மூடு|ஸ்டாக் மூடு|கீழே தள்ளு|close ledger|close stock|hide ledger|drawer close|close panra|க்ளோஸ் பண்றா|க்ளோஸ் பண்ணு|இதை மூடு|keela thallu/i.test(lower)
-        || (isLedgerOpen && /close|மூடு|க்ளோஸ்/i.test(lower))
-        || /^(close|மூடு)$/i.test(lower)
-      ) {
+      if (/கணக்கு திற|கணக்கு காட்டு|open ledger|show ledger|kanakku tab/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("CLOSE_LEDGER");
-        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.", "சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.");
+        executeUiCommand("TAB_KANAKKU");
+        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலைத் திறந்துட்டேன்.");
         return true;
       }
-      if (/ui\s*1|first ui|classic ui/i.test(lower)) {
+      if (/ஸ்டாக் திற|ஸ்டாக் காட்டு|இருப்பு காட்டு|open stock|show stock|stock tab/i.test(lower) && !/எவ்வளவு|எவ்ளோ|பொன்னி|அரிசி|பருப்பு|சர்க்கரை|கீரை|எண்ணெய்/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("SWITCH_UI_1");
-        speakTamil("சரி அண்ணாச்சி, முதல் டிசைனுக்கு மாத்திட்டேன்.");
+        executeUiCommand("TAB_STOCK");
+        speakTamil("சரி அண்ணாச்சி, ஸ்டாக் பட்டியலைத் திறந்துட்டேன்.");
         return true;
       }
-      if (/ui\s*2|second ui|cream ui/i.test(lower)) {
+      if (/முகப்பு|close ledger|close stock|go home|home tab|இதை மூடு/i.test(lower) || /^(close|மூடு|home)$/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("SWITCH_UI_2");
-        speakTamil("சரி அண்ணாச்சி, இரண்டாவது டிசைனுக்கு மாத்திட்டேன்.");
-        return true;
-      }
-      if (/ui\s*3|third ui|bold ui|yellow ui/i.test(lower)) {
-        pendingContext = null;
-        executeUiCommand("SWITCH_UI_3");
-        speakTamil("சரி அண்ணாச்சி, மூன்றாவது டிசைனுக்கு மாத்திட்டேன்.");
+        executeUiCommand("TAB_HOME");
+        speakTamil("சரி அண்ணாச்சி, முகப்பு திரைக்கு வந்துட்டேன்.");
         return true;
       }
       if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) {
@@ -1824,16 +1881,6 @@
       if (/screen clear|clear pannu|கிளியர் பண்ணு/i.test(lower)) {
         executeUiCommand("CLEAR_SCREEN");
         speakTamil("ஸ்கிரீன் கிளியர் பண்ணிட்டேன் அண்ணாச்சி.");
-        return true;
-      }
-      if (/settings open|open settings|செட்டிங்ஸ் திற/i.test(lower)) {
-        executeUiCommand("OPEN_SETTINGS");
-        speakTamil("செட்டிங்ஸ் திறந்துட்டேன் அண்ணாச்சி.");
-        return true;
-      }
-      if (/close modal|close settings|modal close/i.test(lower)) {
-        executeUiCommand("CLOSE_MODAL");
-        speakTamil("மூடிட்டேன் அண்ணாச்சி.");
         return true;
       }
       if (/reset db|kanakku reset|ரீசெட் பண்ணு/i.test(lower)) {
@@ -2032,38 +2079,33 @@
       pushChatHistory("user", cleanedText);
       const dict = uiStrings[currentLang];
       document.getElementById("userHeard").textContent = `"${cleanedText}"`;
-      ["heard2", "heard3"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = `"${cleanedText}"`;
-      });
       document.getElementById("statusBadge").textContent = dict.processingStatus;
-      ["prompt2", "prompt3"].forEach(id => {
-        const p = document.getElementById(id);
-        if (p) p.textContent = dict.processingStatus;
-      });
 
       // Instant UI-only fast-path (drawer, theme, mute, clear) — grocery/stock intents go to LLM first
       const lower = cleanedText.toLowerCase().trim();
-      const isLedgerOpen = drawer.classList.contains("open");
-      if (/கணக்கு திற|ஸ்டாக் திற|கணக்கு காட்டு|ஸ்டாக் காட்டு|open ledger|open stock|show ledger|show stock|ledger open|mela thooku|மேலே இழு/i.test(lower)) {
+      if (/கடன்\s*(எவ்வளவு|வர\s*வேண்டி|பாக்கி\s*எவ்வளவு)|மொத்த\s*கடன்|total\s*pending\s*credit|how\s*much\s*kadan/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("OPEN_LEDGER");
-        speakTamil("சரி அண்ணாச்சி, கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன்.");
+        handleKadanTabClick(true);
         return;
       }
-      if (
-        /கணக்கு மூடு|ஸ்டாக் மூடு|கீழே தள்ளு|close ledger|close stock|hide ledger|drawer close|close panra|க்ளோஸ் பண்றா|க்ளோஸ் பண்ணு|இதை மூடு|keela thallu/i.test(lower)
-        || (isLedgerOpen && /close|மூடு|க்ளோஸ்/i.test(lower))
-        || /^(close|மூடு)$/i.test(lower)
-      ) {
+      if (/கணக்கு திற|கணக்கு காட்டு|open ledger|show ledger|kanakku tab/i.test(lower)) {
         pendingContext = null;
-        executeUiCommand("CLOSE_LEDGER");
-        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலை மூடிட்டேன்.");
+        executeUiCommand("TAB_KANAKKU");
+        speakTamil("சரி அண்ணாச்சி, கணக்குப் பட்டியலைத் திறந்துட்டேன்.");
         return;
       }
-      if (/ui\s*1|first ui|classic ui/i.test(lower)) { executeUiCommand("SWITCH_UI_1"); speakTamil("முதல் டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
-      if (/ui\s*2|second ui|cream ui/i.test(lower)) { executeUiCommand("SWITCH_UI_2"); speakTamil("இரண்டாவது டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
-      if (/ui\s*3|third ui|bold ui/i.test(lower)) { executeUiCommand("SWITCH_UI_3"); speakTamil("மூன்றாவது டிசைனுக்கு மாத்திட்டேன் அண்ணாச்சி."); return; }
+      if (/ஸ்டாக் திற|ஸ்டாக் காட்டு|இருப்பு காட்டு|open stock|show stock|stock tab/i.test(lower) && !/எவ்வளவு|எவ்ளோ|பொன்னி|அரிசி|பருப்பு|சர்க்கரை|கீரை|எண்ணெய்/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("TAB_STOCK");
+        speakTamil("சரி அண்ணாச்சி, ஸ்டாக் பட்டியலைத் திறந்துட்டேன்.");
+        return;
+      }
+      if (/முகப்பு|close ledger|close stock|go home|home tab|இதை மூடு/i.test(lower) || /^(close|மூடு|home)$/i.test(lower)) {
+        pendingContext = null;
+        executeUiCommand("TAB_HOME");
+        speakTamil("சரி அண்ணாச்சி, முகப்பு திரைக்கு வந்துட்டேன்.");
+        return;
+      }
       if (/pesatha|பேசாத|stop pesuratha|mute pannu|பேசுவதை நிறுத்து/i.test(lower)) { executeUiCommand("STOP_SPEAKING"); return; }
       if (/switch to gemini|use gemini|gemini maathu|ஜெமினி மாத்து|ஜெமினி போடு/i.test(lower)) {
         executeUiCommand("SWITCH_PROVIDER_GEMINI");
@@ -2094,9 +2136,6 @@
       // Primary NLP: router.js via /api/parse (Groq default, switchable to Gemini)
       try {
         const now = new Date();
-        const activeTheme = document.body.classList.contains("ui-mode-3") ? "UI 3"
-                          : document.body.classList.contains("ui-mode-2") ? "UI 2"
-                          : "UI 1";
         const payload = {
           transcript: cleanedText,
           targetLang: currentLang,
@@ -2112,8 +2151,8 @@
             timestampMs: Date.now()
           },
           uiState: {
-            isLedgerOpen,
-            activeUiTheme: activeTheme,
+            activeTab,
+            isLedgerOpen: activeTab !== "home",
             isVoiceMuted
           },
           shopState: {
@@ -2170,14 +2209,15 @@
         const shouldSilence = executeUiCommand(parsed.uiCommand);
         if (shouldSilence) return;
       }
-      if (parsed.intent === "OPEN_LEDGER") {
-        toggleDrawer(true);
+      if (parsed.intent === "CHECK_UDHAAR") {
+        switchTab("kadan");
+      } else if (parsed.intent === "OPEN_LEDGER") {
+        switchTab("kanakku");
         speakTamil(parsed.uiDisplayText || "கடை கணக்கும் ஸ்டாக்கும் திறந்துட்டேன் அண்ணாச்சி.", parsed.spokenReply);
         return;
-      }
-      if (parsed.intent === "CLOSE_LEDGER") {
-        toggleDrawer(false);
-        speakTamil(parsed.uiDisplayText || "கணக்குப் பட்டியலை மூடிட்டேன் அண்ணாச்சி.", parsed.spokenReply);
+      } else if (parsed.intent === "CLOSE_LEDGER") {
+        switchTab("home");
+        speakTamil(parsed.uiDisplayText || "முகப்பு திரைக்கு வந்துட்டேன் அண்ணாச்சி.", parsed.spokenReply);
         return;
       }
       if (parsed.intent === "UNDO_LAST") {
@@ -2277,23 +2317,11 @@
       recognition.onstart = () => {
         const dict = uiStrings[currentLang];
         isListening = true;
-        document.getElementById("micWrapper")?.classList.add("listening");
+        document.getElementById("micBtn")?.classList.add("listening");
         document.getElementById("micLabel").textContent = dict.micListening;
         const badge = document.getElementById("statusBadge");
         badge.textContent = dict.listeningStatus;
-        badge.className = "status-badge listening";
-
-        ["mic2", "mic3"].forEach(id => {
-          const m = document.getElementById(id);
-          if (m) {
-            m.classList.add("listening");
-            m.textContent = dict.micListeningShort;
-          }
-        });
-        ["prompt2", "prompt3"].forEach(id => {
-          const p = document.getElementById(id);
-          if (p) p.textContent = dict.listeningStatus;
-        });
+        badge.className = "status-pill listening";
       };
 
       recognition.onresult = (event) => {
@@ -2312,10 +2340,7 @@
 
         const liveDisplay = deduplicateTranscript(`${fullTranscriptBuffer} ${interimTranscript}`);
         if (liveDisplay) {
-          ["userHeard", "heard2", "heard3"].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = `"${liveDisplay}"`;
-          });
+          document.getElementById("userHeard").textContent = `"${liveDisplay}"`;
         }
 
         // Wait 1.5s of silence after speech stops before dispatching the complete sentence
@@ -2355,25 +2380,14 @@
     function stopListening() {
       const dict = uiStrings[currentLang];
       isListening = false;
-      document.getElementById("micWrapper")?.classList.remove("listening");
+      document.getElementById("micBtn")?.classList.remove("listening");
       document.getElementById("micLabel").textContent = dict.micSpeak;
-      ["mic2", "mic3"].forEach(id => {
-        const m = document.getElementById(id);
-        if (m) {
-          m.classList.remove("listening");
-          m.textContent = dict.micShort;
-        }
-      });
-      ["prompt2", "prompt3"].forEach(id => {
-        const p = document.getElementById(id);
-        if (p && !isSpeaking) p.textContent = dict.tapMic;
-      });
     }
 
     function toggleMic() {
       unlockAudioContext();
       if (!recognition) {
-        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள பட்டன்களை அழுத்திப் பாருங்க.");
+        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள தாவல்களை அழுத்திப் பாருங்க.");
         return;
       }
       if (isListening) {
@@ -2400,55 +2414,25 @@
     }
 
     document.getElementById("micBtn")?.addEventListener("click", toggleMic);
-    document.getElementById("mic2")?.addEventListener("click", toggleMic);
-    document.getElementById("mic3")?.addEventListener("click", toggleMic);
     document.getElementById("replayBtn")?.addEventListener("click", () => speakTamil(lastTamilReply));
 
     /**
-     * Switches between UI 1 (Daylight Big Tiles), UI 2 (Clean Light Warm Cream), and UI 3 (Bold Outline).
-     * @param {"ui1"|"ui2"|"ui3"} mode - Selected UI layout.
+     * Moves the 4-tab bar between mobile bottom dock (<900px) and desktop right top slot (>=900px).
      */
-    function setUiMode(mode) {
-      const normalized = (mode === "ui2" || mode === "ui3") ? mode : "ui1";
-      document.body.classList.remove("ui-mode-2", "ui-mode-3");
-      if (normalized === "ui2") document.body.classList.add("ui-mode-2");
-      if (normalized === "ui3") document.body.classList.add("ui-mode-3");
-      document.getElementById("btnUi1")?.classList.toggle("active", normalized === "ui1");
-      document.getElementById("btnUi2")?.classList.toggle("active", normalized === "ui2");
-      document.getElementById("btnUi3")?.classList.toggle("active", normalized === "ui3");
-      localStorage.setItem("kuraldesk_ui_mode", normalized);
-    }
-
-    function openLedgerSection(sectionId) {
-      toggleDrawer(true);
-      if (sectionId) {
-        setTimeout(() => {
-          document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
-        }, 250);
+    function syncResponsiveNav() {
+      const nav = document.getElementById("mobileNavSlot");
+      const desktopHost = document.getElementById("desktopNavHost");
+      const mobileHost = document.getElementById("micDockHost");
+      if (!nav || !desktopHost || !mobileHost) return;
+      if (window.innerWidth >= 900) {
+        desktopHost.style.display = "block";
+        if (nav.parentElement !== desktopHost) desktopHost.appendChild(nav);
+      } else {
+        desktopHost.style.display = "none";
+        if (nav.parentElement !== mobileHost) mobileHost.appendChild(nav);
       }
     }
-
-    // Swipe-Up / Swipe-Down Drawer Gesture
-    const drawer = document.getElementById("drawer");
-    const handle = document.getElementById("drawerHandle");
-    let startY = 0;
-
-    const toggleDrawer = (forceOpen) => {
-      const open = forceOpen !== undefined ? forceOpen : !drawer.classList.contains("open");
-      drawer.classList.toggle("open", open);
-      const dict = uiStrings[currentLang];
-      document.getElementById("handleTitle").textContent = open
-        ? dict.drawerOpen
-        : dict.drawerClosed;
-    };
-
-    handle.addEventListener("click", () => toggleDrawer());
-    drawer.addEventListener("touchstart", e => { startY = e.touches[0].clientY; }, { passive: true });
-    drawer.addEventListener("touchend", e => {
-      const diff = startY - e.changedTouches[0].clientY;
-      if (diff > 45) toggleDrawer(true);
-      else if (diff < -45) toggleDrawer(false);
-    });
+    window.addEventListener("resize", syncResponsiveNav);
 
     function populateAdminVoices() {
       const group = document.getElementById("browserVoicesGroup");
@@ -2477,7 +2461,6 @@
       document.getElementById("cfgPitch").value = voiceConfig.pitch;
       document.getElementById("pitchVal").textContent = `${voiceConfig.pitch} Hz`;
       document.getElementById("cfgProvider").value = voiceConfig.provider;
-      document.getElementById("cfgUiMode").value = localStorage.getItem("kuraldesk_ui_mode") || "ui1";
       document.getElementById("cfgApiKey").value = voiceConfig.apiKey || "";
       document.getElementById("cfgPersona").value = voiceConfig.persona || "";
 
@@ -2518,7 +2501,6 @@
         activeProvider = voiceConfig.provider;
         localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
         localStorage.setItem("kuraldesk_provider", activeProvider);
-        localStorage.setItem("kuraldesk_ui_mode", document.getElementById("cfgUiMode").value);
         const msg = document.getElementById("adminSaveMsg");
         msg.style.display = "block";
         setTimeout(() => { msg.style.display = "none"; }, 2500);
@@ -2531,12 +2513,13 @@
         alert("Store database reset to initial stock!");
       };
     } else {
+      syncResponsiveNav();
+      switchTab("home");
+      setLanguage(currentLang);
       updateAlwaysLiveUI();
       updateMuteUI();
       renderLedger();
       renderConversations();
-      setUiMode(localStorage.getItem("kuraldesk_ui_mode") || "ui1");
-      setLanguage(currentLang);
 
       // Check server key status on boot so zero-key Docker runs display "Key Not Set" cleanly
       const keyBadge = document.getElementById("keyBadge");

@@ -86,12 +86,15 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "எந்த டைம்" / "history" -> QUERY_HISTORY.
    - "வாங்கிட்டு காசு கொடுத்துட்டான்" / "cash" / "காசு" / "kuduthutaru" -> SALE_CASH.
    - "கடன்" / "உதார்" / "kadan" / "udhaar" / "eludhu" (without cash paid) -> SALE_UDHAAR.
-   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" -> UDHAAR_PAID.
+   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID (reduce customer's pending udhaar in udhaarDelta).
+   - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (compute total from shopState.udhaarLedger, list highest pending customers first in spokenReply, set uiCommand="TAB_KADAN"). If udhaarLedger is empty, say no credit is pending.
    - Also recognize colloquial Tanglish phrases naturally ("half kg", "arai kilo", "kaal kilo", "kattu", "muruganuku 5 kilo rice udhaar podu").
-5. COLLOQUIAL UI CONTROL (uiCommand):
-   - Always inspect uiState. If uiState.isLedgerOpen is true and user says "close panra", "க்ளோஸ் பண்றா", "moodu", "இதை மூடு", "keela thallu" -> intent: "UI_CONTROL", uiCommand: "CLOSE_LEDGER".
-   - "open pannu", "kanakku kaattu", "mela thooku", "கணக்கு திற" -> intent: "UI_CONTROL", uiCommand: "OPEN_LEDGER".
-   - "UI 1" / "UI 2" / "UI 3" / "theme maathu" -> "SWITCH_UI_1" / "SWITCH_UI_2" / "SWITCH_UI_3".
+5. NAVIGATION & UI CONTROL (uiCommand):
+   - Always inspect uiState. User can switch across the 4 main tabs:
+     * "முகப்பு" / "home" / "back" / "close" -> "TAB_HOME"
+     * "ஸ்டாக் காட்டு" / "இருப்பு" / "stock tab" -> "TAB_STOCK"
+     * "கடன் காட்டு" / "கடன் பாக்கி" / "kadan list" -> "TAB_KADAN"
+     * "கணக்கு காட்டு" / "kanakku" / "history" / "open ledger" -> "TAB_KANAKKU"
    - "pesatha" / "mute pannu" / "stop pesuratha" -> "STOP_SPEAKING".
    - "screen clear" -> "CLEAR_SCREEN".
    - "reset db" -> "RESET_DB".
@@ -110,7 +113,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
   "spokenReply": "${targetLang === "en" ? "Natural spoken Indian English addressing Annachi (numbers in words, zero symbols)" : "Natural spoken பேச்சுத்தமிழ் only (no digits 0-9, no English words). For sales: include buyer name, item/qty, exact time in Tamil words, and remaining stock!"}",
   "uiDisplayText": "Clean ${targetLang === "en" ? "English" : "Tamil"} summary with buyer name, item/qty, ₹ total, time, and remaining stock for screen",
   "intent": "SALE_CASH | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
-  "uiCommand": "NONE | CLOSE_LEDGER | OPEN_LEDGER | SWITCH_UI_1 | SWITCH_UI_2 | SWITCH_UI_3 | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
+  "uiCommand": "NONE | TAB_HOME | TAB_STOCK | TAB_KADAN | TAB_KANAKKU | OPEN_LEDGER | CLOSE_LEDGER | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
   "needsFollowUp": boolean,
   "pendingContext": {
     "intent": "string or null",
