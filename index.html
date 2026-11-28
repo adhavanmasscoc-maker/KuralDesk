@@ -794,75 +794,37 @@
       font-weight: 800;
     }
 
-    /* Desktop / Computer Responsive Breakpoint (>= 900px) */
-    @media (min-width: 900px) {
+    .brief-btn {
+      background: var(--green-soft);
+      border: 1px solid #86EFAC;
+      color: var(--green-dark);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .brief-btn:active { transform: scale(0.96); }
+
+    /* Centered Mobile-Identical Layout on Desktop/Laptop Screens Too */
+    @media (min-width: 540px) {
+      .header-inner {
+        max-width: 520px;
+      }
       .app-shell {
-        max-width: 1140px;
-        padding: 20px 24px 28px;
-        display: grid;
-        grid-template-columns: 400px 1fr;
-        grid-template-rows: auto 1fr;
-        gap: 18px 24px;
-        align-items: start;
+        max-width: 520px;
       }
-
-      .hero-pane {
-        grid-column: 1;
-        grid-row: 1 / span 2;
-        position: sticky;
-        top: 76px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      body:not(.tab-home) .hero-mobile-only {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      .desktop-nav-slot {
-        grid-column: 2;
-        grid-row: 1;
-      }
-
-      .tabs-pane {
-        grid-column: 2;
-        grid-row: 2;
-      }
-
       .mobile-bottom-dock {
-        position: static;
-        background: transparent;
-        border-top: none;
-      }
-
-      .mic-pane {
-        padding: 4px 0 0;
-        max-width: none;
-      }
-
-      .nav-bar {
-        max-width: none;
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 4px;
-        gap: 4px;
-      }
-
-      .nav-btn {
-        flex-direction: row;
-        justify-content: center;
-        gap: 7px;
-        padding: 10px 12px;
-        border-radius: 12px;
-        font-size: 0.84rem;
-      }
-
-      .nav-btn.active {
-        background: var(--green);
-        color: #FFFFFF;
+        max-width: 520px;
+        left: 50%;
+        right: auto;
+        width: 100%;
+        transform: translateX(-50%);
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.06);
       }
     }
 
@@ -1002,7 +964,10 @@
         <div class="dialogue-card">
           <div class="dialogue-top">
             <span class="status-pill" id="statusBadge" data-i18n="readyStatus">தயார் — தட்டிப் பேசுங்க</span>
-            <button class="replay-btn" id="replayBtn" data-i18n="listenBtn">🔊 கேட்க</button>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="brief-btn" id="briefBtn" onclick="explainCurrentNavBriefly()" data-i18n="briefBtn">✨ சுருக்கமா சொல்லு</button>
+              <button class="replay-btn" id="replayBtn" data-i18n="listenBtn">🔊 கேட்க</button>
+            </div>
           </div>
           <div class="user-heard" id="userHeard" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
           <div class="ai-reply" id="aiReply" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
@@ -1034,7 +999,7 @@
               <span class="nav-ico">📦</span>
               <span data-i18n="navStock">ஸ்டாக்</span>
             </button>
-            <button class="nav-btn" id="navKadan" onclick="handleKadanTabClick()">
+            <button class="nav-btn" id="navKadan" onclick="switchTab('kadan')">
               <span class="nav-ico">💳</span>
               <span data-i18n="navKadan">கடன்</span>
             </button>
@@ -1045,9 +1010,6 @@
           </nav>
         </div>
       </div>
-
-      <!-- Desktop Top Nav Bar (Synced seamlessly across responsive breakpoints) -->
-      <div class="desktop-nav-slot" id="desktopNavHost" style="display:none;"></div>
 
       <!-- Main Tab Views (Home Feed / Stock / Kadan / Kanakku) -->
       <div class="tabs-pane">
@@ -1284,6 +1246,7 @@
         billsLbl: "பில்கள்",
         sampleHeard: 'உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"',
         welcomeReply: "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?",
+        briefBtn: "✨ சுருக்கமா சொல்லு",
         listenBtn: "🔊 கேட்க",
         micSpeak: "தட்டிப் பேசுங்க",
         micListening: "கேட்கிறேன்... பேசுங்க",
@@ -1311,6 +1274,7 @@
         billsLbl: "Bills",
         sampleHeard: 'Try: "How much Ponni rice stock is left?"',
         welcomeReply: "Vanakkam Annachi! What bill should I write, or want a stock check?",
+        briefBtn: "✨ Brief Summary",
         listenBtn: "🔊 Replay",
         micSpeak: "Tap to Speak",
         micListening: "Listening...",
@@ -1384,6 +1348,85 @@
             `அண்ணாச்சி, மொத்தம் ${countWord} பேர்கிட்ட இருந்து ${totalWord} ரூபாய் கடன் வர வேண்டி இருக்கு. ${topListTamil}.`
           );
         }
+      }
+    }
+
+    /**
+     * Explains which tab the user is currently viewing and summarizes its live numbers
+     * concisely in natural spoken Tamil / Indian English when "சுருக்கமா சொல்லு" is clicked.
+     */
+    function explainCurrentNavBriefly() {
+      const invArr = Object.values(state.inventory || {});
+      const getCap = i => i.maxCap || Math.max(i.qty, (i.low || 5) * 4, 20);
+      const lowItems = invArr.filter(i => i.qty <= i.low || Math.round((i.qty / getCap(i)) * 100) <= 25);
+      const kadanEntries = Object.entries(state.udhaar || {})
+        .filter(([, amt]) => Number(amt) > 0)
+        .sort((a, b) => Number(b[1]) - Number(a[1]));
+      const totalPending = kadanEntries.reduce((s, [, a]) => s + Number(a), 0);
+
+      if (currentLang === "en") {
+        if (activeTab === "stock") {
+          const lowNames = lowItems.length ? `Low items: ${lowItems.map(i => `${i.name} ${i.qty} ${i.unit}`).join(", ")}.` : "All stock items are healthy.";
+          speakTamil(
+            `Stock Tab (${invArr.length} items, ${lowItems.length} low)`,
+            `Annachi, you are on the Stock Status screen. Total ${invArr.length} items tracked, ${lowItems.length} running low. ${lowNames}`
+          );
+        } else if (activeTab === "kadan") {
+          if (totalPending <= 0) {
+            speakTamil("Kadan Tab — No pending credit: ₹0", "Annachi, you are on the Kadan Credit ledger. No pending credit to collect right now!");
+          } else {
+            const top = kadanEntries.slice(0, 3).map(([n, a]) => `${n} ${a} rupees`).join(", ");
+            speakTamil(`Kadan Tab — Total Pending: ₹${totalPending}`, `Annachi, you are on the Kadan Credit screen. Total ${totalPending} rupees pending from ${kadanEntries.length} customers: ${top}.`);
+          }
+        } else if (activeTab === "kanakku") {
+          speakTamil(
+            `Kanakku Tab — Sales ₹${state.todaySales} • Bills ${state.billCount} • Kadan ₹${totalPending}`,
+            `Annachi, you are on the Kanakku Accounts screen. Today's total sales is ${state.todaySales} rupees across ${state.billCount} bills, with ${totalPending} rupees pending credit.`
+          );
+        } else {
+          const lastTx = state.transactions[0]?.desc || "No bills yet today.";
+          speakTamil(
+            `Home Tab — Today ₹${state.todaySales} (${state.billCount} bills)`,
+            `Annachi, you are on the Home counter screen. Today's total sales is ${state.todaySales} rupees across ${state.billCount} bills. Latest entry: ${lastTx}`
+          );
+        }
+        return;
+      }
+
+      if (activeTab === "stock") {
+        const lowSpeech = lowItems.length
+          ? `${lowItems.map(i => `${i.name} ${numberToTamilWords(i.qty)} ${i.unit}`).join(", ")} கம்மியா இருக்குங்க.`
+          : "எல்லாப் பொருளும் நல்லா ஸ்டாக் இருக்குங்க.";
+        speakTamil(
+          `📦 ஸ்டாக் நிலை: ${invArr.length} பொருள் • ${lowItems.length} குறைவு`,
+          `அண்ணாச்சி, இப்போ நாம ஸ்டாக் நிலை பகுதியில இருக்கோங்க. மொத்தம் ${numberToTamilWords(invArr.length)} பொருள் கணக்குல இருக்கு. ${lowSpeech}`
+        );
+      } else if (activeTab === "kadan") {
+        if (totalPending <= 0) {
+          speakTamil(
+            "💳 கடன் பகுதி: பாக்கி இல்லை (₹0)",
+            "அண்ணாச்சி, இது கடன் கணக்கு பகுதிங்க. இப்போ யார்கிட்ட இருந்தும் கடன் பாக்கி வர வேண்டியது இல்லைங்க!"
+          );
+        } else {
+          const topList = kadanEntries.slice(0, 3).map(([n, a]) => `${n} ${numberToTamilWords(a)} ரூபாய்`).join(", ");
+          speakTamil(
+            `💳 கடன் பகுதி: மொத்த பாக்கி ₹${totalPending} (${kadanEntries.length} பேர்)`,
+            `அண்ணாச்சி, இது கடன் கணக்கு பகுதிங்க. மொத்தம் ${numberToTamilWords(kadanEntries.length)} பேர்கிட்ட இருந்து ${numberToTamilWords(totalPending)} ரூபாய் வர வேண்டி இருக்குங்க. ${topList}.`
+          );
+        }
+      } else if (activeTab === "kanakku") {
+        speakTamil(
+          `📄 கணக்கு பகுதி: விற்பனை ₹${state.todaySales} • கடன் ₹${totalPending}`,
+          `அண்ணாச்சி, இது கணக்கு மற்றும் வியாபாரப் பதிவு பகுதிங்க. இன்னைக்கு மொத்தம் ${numberToTamilWords(state.billCount)} பில்லுல ${numberToTamilWords(state.todaySales)} ரூபாய் வியாபாரம் ஆயிடுச்சுங்க, கடன் பாக்கி ${numberToTamilWords(totalPending)} ரூபாய் இருக்குங்க.`
+        );
+      } else {
+        const lastDesc = state.transactions[0]
+          ? `கடைசியா ${sanitizeTextForTamilTTS(state.transactions[0].desc)} எழுதி வச்சிருக்குங்க.`
+          : "இப்போ வரைக்கும் புது பில் எதுவும் போடலைங்க.";
+        speakTamil(
+          `🏠 முகப்பு: இன்னைக்கு விற்பனை ₹${state.todaySales} (${state.billCount} பில்)`,
+          `அண்ணாச்சி, இது முகப்பு திரைங்க. இன்னைக்கு மொத்த வியாபாரம் ${numberToTamilWords(state.todaySales)} ரூபாய், ${numberToTamilWords(state.billCount)} பில்லுங்க. ${lastDesc}`
+        );
       }
     }
 
@@ -1638,7 +1681,7 @@
       num = Math.floor(Number(num));
       if (isNaN(num) || num <= 0) return "பூஜ்ஜியம்";
 
-      const ones = ["", "ஒன்று", "இரண்டு", "மூன்று", "நான்கு", "ஐந்து", "ஆறு", "ஏழு", "எட்டு", "ஒன்பது"];
+      const ones = ["", "ஒன்னு", "ரெண்டு", "மூணு", "நாலு", "அஞ்சு", "ஆறு", "ஏழு", "எட்டு", "ஒன்பது"];
       const teens = ["பத்து", "பதினொன்று", "பன்னிரண்டு", "பதின்மூன்று", "பதினான்கு", "பதினைந்து", "பதினாறு", "பதினேழு", "பதினெட்டு", "பத்தொன்பது"];
       const tens = ["", "", "இருபது", "முப்பது", "நாற்பது", "ஐம்பது", "அறுபது", "எழுபது", "எண்பது", "தொண்ணூறு"];
       const tensPrefix = ["", "", "இருபத்தி", "முப்பத்தி", "நாற்பத்தி", "ஐம்பத்தி", "அறுபத்தி", "எழுபத்தி", "எண்பத்தி", "தொண்ணூற்றி"];
@@ -1793,10 +1836,16 @@
         body: JSON.stringify({ entry })
       }).catch(() => {});
     }
-    let alwaysLive = localStorage.getItem("kuraldesk_always_live") !== "false";
+    let alwaysLive = localStorage.getItem("kuraldesk_always_live") === "true";
+    let serverHasGroq = false;
     let liveSessionActive = false;
     let autoMicTimer = null;
     const ttsCache = new Map();
+
+    function useSilentWhisperMic() {
+      const hasGroqOverride = (voiceConfig.apiKey || "").trim().startsWith("gsk_");
+      return Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia && (serverHasGroq || hasGroqOverride));
+    }
 
     /**
      * Toggles Always-Live hands-free mode where the mic automatically re-opens after AI speaks.
@@ -1821,10 +1870,15 @@
     }
 
     /**
-     * Safely starts SpeechRecognition only when TTS is not playing (prevents echo pickup).
+     * Safely starts mic capture (silent MediaRecorder+Whisper on Groq, or Web Speech fallback).
      */
     function startMicSafe() {
-      if (!recognition || isListening || isSpeaking) return;
+      if (isListening || isSpeaking) return;
+      if (useSilentWhisperMic()) {
+        startSilentRecording();
+        return;
+      }
+      if (!recognition) return;
       try {
         recognition.start();
       } catch {
@@ -1952,8 +2006,8 @@
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
-      if (isListening && recognition && !overrideCfg) {
-        try { recognition.stop(); } catch {}
+      if (isListening && !overrideCfg) {
+        stopActiveVoiceCapture();
       }
 
       if (replyEl && !overrideCfg) {
@@ -2644,13 +2698,146 @@
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
-    // Tamil India Speech Recognition with Full-Sentence Buffer + 1.5s Silence Debounce
+    // Dual-Mode Speech Capture:
+    // 1) Primary (Beep-Free on Mobile & Desktop): MediaRecorder + Web Audio VAD -> /api/transcribe (Groq Whisper)
+    // 2) Zero-Key Fallback: Web Speech API without restart beep loops
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
     let fullTranscriptBuffer = "";
     let silenceTimer = null;
     let isManualStop = false;
+
+    let silentMediaRecorder = null;
+    let silentMediaStream = null;
+    let silentAudioChunks = [];
+    let silentVadCtx = null;
+    let silentVadRaf = null;
+
+    function stopActiveVoiceCapture() {
+      if (silentVadRaf) { cancelAnimationFrame(silentVadRaf); silentVadRaf = null; }
+      if (silentMediaRecorder && silentMediaRecorder.state !== "inactive") {
+        try { silentMediaRecorder.stop(); } catch {}
+      }
+      if (recognition && isListening) {
+        try { recognition.stop(); } catch {}
+      }
+    }
+
+    async function startSilentRecording() {
+      if (isListening || isSpeaking) return;
+      const dict = uiStrings[currentLang];
+      try {
+        if (!silentMediaStream) {
+          silentMediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        }
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
+                       : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4"
+                       : "audio/webm";
+        silentAudioChunks = [];
+        silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType });
+
+        isListening = true;
+        isManualStop = false;
+        document.getElementById("micBtn")?.classList.add("listening");
+        document.getElementById("micLabel").textContent = dict.micListening;
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = dict.listeningStatus;
+        badge.className = "status-pill listening";
+
+        // Silent Web Audio VAD: detects speech onset and auto-stops after 950ms quiet (zero Google beeps!)
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try {
+            silentVadCtx = new AC();
+            const src = silentVadCtx.createMediaStreamSource(silentMediaStream);
+            const analyser = silentVadCtx.createAnalyser();
+            analyser.fftSize = 512;
+            src.connect(analyser);
+            const buf = new Uint8Array(analyser.fftSize);
+            let heardVoice = false;
+            let lastLoudAt = Date.now();
+            const startedAt = Date.now();
+
+            const tickVad = () => {
+              if (!isListening || !silentMediaRecorder || silentMediaRecorder.state !== "recording") return;
+              analyser.getByteTimeDomainData(buf);
+              let sumSq = 0;
+              for (let i = 0; i < buf.length; i++) {
+                const v = (buf[i] - 128) / 128;
+                sumSq += v * v;
+              }
+              const rms = Math.sqrt(sumSq / buf.length);
+              if (rms > 0.025) {
+                heardVoice = true;
+                lastLoudAt = Date.now();
+              }
+              const now = Date.now();
+              if (heardVoice && now - lastLoudAt > 950) {
+                stopActiveVoiceCapture();
+                return;
+              }
+              if (!heardVoice && now - startedAt > 7500) {
+                stopActiveVoiceCapture();
+                return;
+              }
+              silentVadRaf = requestAnimationFrame(tickVad);
+            };
+            silentVadRaf = requestAnimationFrame(tickVad);
+          } catch {}
+        }
+
+        silentMediaRecorder.ondataavailable = e => {
+          if (e.data && e.data.size > 0) silentAudioChunks.push(e.data);
+        };
+
+        silentMediaRecorder.onstop = async () => {
+          if (silentVadRaf) { cancelAnimationFrame(silentVadRaf); silentVadRaf = null; }
+          if (silentVadCtx) { silentVadCtx.close().catch(() => {}); silentVadCtx = null; }
+          stopListening();
+
+          const blob = new Blob(silentAudioChunks, { type: mimeType });
+          if (blob.size < 600) return;
+
+          document.getElementById("statusBadge").textContent = dict.processingStatus;
+          try {
+            const base64 = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(String(reader.result || "").split(",")[1] || "");
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            const res = await fetch("/api/transcribe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                audioBase64: base64,
+                mimeType,
+                targetLang: currentLang,
+                apiKeyOverride: voiceConfig.apiKey || ""
+              })
+            });
+            const data = await res.json();
+            if (data.ok && data.text) {
+              processCommand(data.text);
+            } else {
+              document.getElementById("statusBadge").textContent = dict.readyStatus;
+            }
+          } catch {
+            document.getElementById("statusBadge").textContent = dict.readyStatus;
+          }
+        };
+
+        silentMediaRecorder.start(200);
+      } catch {
+        stopListening();
+        if (recognition) {
+          try { recognition.start(); } catch {}
+        }
+      }
+    }
 
     if (SpeechRecognition) {
       recognition = new SpeechRecognition();
@@ -2687,30 +2874,21 @@
           document.getElementById("userHeard").textContent = `"${liveDisplay}"`;
         }
 
-        // Wait 850ms of silence after speech stops for immediate natural voice turn-taking
+        // Wait 850ms of silence after speech stops, then stop once cleanly (never loop-restart beeps)
         silenceTimer = setTimeout(() => {
           isManualStop = true;
           try { recognition.stop(); } catch {}
         }, 850);
       };
 
-      recognition.onerror = (e) => {
+      recognition.onerror = () => {
         clearTimeout(silenceTimer);
         stopListening();
-        if (e.error === "no-speech" && alwaysLive && liveSessionActive && !isSpeaking) {
-          autoMicTimer = setTimeout(() => startMicSafe(), 400);
-        }
       };
 
       recognition.onend = () => {
         clearTimeout(silenceTimer);
         const finalSentence = deduplicateTranscript(fullTranscriptBuffer);
-
-        // If Chrome cut off early on a tiny pause, keep listening until 1.5s silence
-        if (!isManualStop && finalSentence.length > 0 && liveSessionActive && !isSpeaking) {
-          try { recognition.start(); return; } catch {}
-        }
-
         fullTranscriptBuffer = "";
         isManualStop = false;
         stopListening();
@@ -2730,22 +2908,18 @@
 
     function toggleMic() {
       unlockAudioContext();
-      if (!recognition) {
-        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. கீழே உள்ள தாவல்களை அழுத்திப் பாருங்க.");
+      if (!useSilentWhisperMic() && !recognition) {
+        speakTamil("இந்த பிரவுசரில் மைக் வசதி இல்லை அண்ணாச்சி. பக்கத்துல உள்ள ⌨️ பட்டனை அழுத்தி தட்டச்சு பண்ணுங்க.");
         return;
       }
       if (isListening) {
         clearTimeout(silenceTimer);
         clearTimeout(autoMicTimer);
-        if (fullTranscriptBuffer.trim()) {
-          isManualStop = true;
-        } else {
-          liveSessionActive = false;
-          isManualStop = true;
-        }
-        recognition.stop();
+        liveSessionActive = false;
+        isManualStop = true;
+        stopActiveVoiceCapture();
       } else {
-        liveSessionActive = true;
+        liveSessionActive = alwaysLive;
         isManualStop = false;
         fullTranscriptBuffer = "";
         ttsPlaybackSeq++;
@@ -2765,24 +2939,6 @@
         submitKeyboardCommand();
       }
     });
-
-    /**
-     * Moves the 4-tab bar between mobile bottom dock (<900px) and desktop right top slot (>=900px).
-     */
-    function syncResponsiveNav() {
-      const nav = document.getElementById("mobileNavSlot");
-      const desktopHost = document.getElementById("desktopNavHost");
-      const mobileHost = document.getElementById("micDockHost");
-      if (!nav || !desktopHost || !mobileHost) return;
-      if (window.innerWidth >= 900) {
-        desktopHost.style.display = "block";
-        if (nav.parentElement !== desktopHost) desktopHost.appendChild(nav);
-      } else {
-        desktopHost.style.display = "none";
-        if (nav.parentElement !== mobileHost) mobileHost.appendChild(nav);
-      }
-    }
-    window.addEventListener("resize", syncResponsiveNav);
 
     function populateAdminVoices() {
       const group = document.getElementById("browserVoicesGroup");
@@ -2863,7 +3019,6 @@
         alert("Store database reset to initial stock!");
       };
     } else {
-      syncResponsiveNav();
       switchTab("home");
       setLanguage(currentLang);
       updateAlwaysLiveUI();
@@ -2871,11 +3026,12 @@
       renderLedger();
       renderConversations();
 
-      // Check server key status on boot so zero-key Docker runs display "Key Not Set" cleanly
+      // Check server key & Groq Whisper availability on boot
       const keyBadge = document.getElementById("keyBadge");
       fetch("/api/health")
         .then(r => r.ok ? r.json() : null)
         .then(h => {
+          serverHasGroq = Boolean(h && h.hasGroqKey);
           const hasAnyKey = (h && h.hasServerKey) || Boolean(voiceConfig.apiKey);
           if (keyBadge) {
             keyBadge.textContent = hasAnyKey ? "🟢 AI Live" : "Key Not Set";

@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import parseHandler from "./api/parse.js";
 import ttsHandler from "./api/tts.js";
 import conversationHandler from "./api/conversation.js";
+import healthHandler from "./api/health.js";
+import transcribeHandler from "./api/transcribe.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -12,7 +14,7 @@ const DATA_DIR = path.join(__dirname, "data");
 const STORE_FILE = path.join(DATA_DIR, "store.json");
 
 const app = express();
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "6mb" }));
 
 /**
  * Ensures the lightweight JSON persistence file exists for Docker/local runs.
@@ -28,13 +30,9 @@ app.get(["/", "/admin"], (_req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-app.get("/api/health", (_req, res) => {
-  res.json({
-    ok: true,
-    service: "KuralDesk AI",
-    hasServerKey: Boolean(process.env.GEMINI_API_KEY)
-  });
-});
+app.get("/api/health", (req, res) => healthHandler(req, res));
+
+app.post("/api/transcribe", (req, res) => transcribeHandler(req, res));
 
 app.get("/api/state", (_req, res) => {
   try {

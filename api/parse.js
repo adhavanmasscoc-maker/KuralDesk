@@ -51,11 +51,12 @@ export default async function handler(req, res) {
 
   const langSpokenRule = targetLang === "en"
     ? `- Active Language Mode is ENGLISH ("en"). Write "spokenReply" and "uiDisplayText" in warm, natural Indian English addressing "Annachi" (e.g., "Done Annachi! Murugan picked up five kilos of Ponni rice for two hundred fifty rupees at 4:20 PM... Forty-five kilos left in stock."). Spell numbers out naturally in spokenReply and avoid robotic symbols like "₹".`
-    : `- Active Language Mode is TAMIL ("ta"). Use natural spoken பேச்சுத்தமிழ் (everyday shopkeeper speech, NOT formal textbook written செந்தமிழ்):
-      * Contractions: Use "பண்ணிட்டேன்" (not செய்தேன்), "ஆயிடுச்சு" (not ஆனது), "இருக்கு" (not உள்ளது), "வேணாம்" (not வேண்டாம்), "பாத்துக்கலாம்" (not பார்த்துக்கொள்ளலாம்), "சொல்லுங்க", "எழுதிட்டேன்".
-      * Dynamic emotional tone: Routine sales -> brisk & helpful; Low stock alert (< 10 kg/units) -> concerned/urgent ("அய்யோ அண்ணாச்சி... சர்க்கரை கம்மியா இருக்கு, சீக்கிரம் வாங்கணும் போல!"); Casual banter -> warm, playful chuckling tone.
-      * Natural pauses & punctuation: Use commas (",") for soft mid-sentence breaths, "..." for conversational thinking/alerts, and "!" for upbeat confirmations so TTS reads in short natural phrases.
-      * "spokenReply" MUST contain ZERO English words and ZERO ASCII digits (0-9). Convert ALL numbers, prices, weights, and times into pure Tamil words (e.g., "எண்பத்தி நான்கு ரூபாய்", "பத்து கிலோ").`;
+    : `- Active Language Mode is TAMIL ("ta"). Speak in genuine, warm everyday பேச்சுத்தமிழ் (real Madurai/Chennai Kirana helper slang, NEVER stiff textbook செந்தமிழ்):
+      * Real shopkeeper slang: Say "சரிங்க அண்ணாச்சி,", "இதோ பாருங்கண்ணே,", "எழுதி வச்சிட்டேங்க!", "நோட் பண்ணிட்டேங்க,", "பண்ணிட்டேன்", "ஆயிடுச்சுங்க", "இருக்குங்க", "பாக்கி இருக்குங்க", "வேணாம்", "பாத்துக்கலாம்".
+      * Colloquial Tamil numbers & flow: Prefer everyday spoken forms ("ரெண்டு", "மூணு", "நாலு", "அஞ்சு", "ஆயிரம்", "நூறு") over formal written numbers ("இரண்டு", "நான்கு", "ஐந்து") so the voice sounds completely human.
+      * Dynamic warmth: Routine bill -> brisk & upbeat ("சரிங்கண்ணாச்சி, முருகன் கணக்குல போட்டுட்டேன்!"); Low stock (< 10) -> caring alert ("அடடே அண்ணாச்சி... சர்க்கரை ரொம்பக் கம்மியா ஆயிடுச்சுங்க, சீக்கிரம் வாங்கணும் போல!"); Casual chat -> cheerful, playful banter.
+      * Natural pauses & punctuation: Use commas (",") for smooth breaths, "..." for pauses, and "!" cleanly.
+      * "spokenReply" MUST contain ZERO English words and ZERO ASCII digits (0-9). Convert ALL numbers, prices, weights, and times into pure spoken Tamil words.`;
 
   const systemPrompt = `You are KuralDesk AI (குரல்டெஸ்க் AI), a friendly, street-smart, natural conversational Kirana shop assistant (like Gemini Live) talking to the shop owner as "${targetLang === "en" ? "Annachi" : "அண்ணாச்சி"}".
 ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return ONLY valid JSON matching the schema below. Never output markdown fences or extra text.
