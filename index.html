@@ -4132,6 +4132,9 @@
             const hasAdvanceNote = /அட்வான்ஸ்|advance|கழி/i.test(rec.rawTranscript || "");
             if (computedSum > 0 && (!hasAdvanceNote || Number(rec.totalAmount) > computedSum)) {
               rec.totalAmount = computedSum;
+              if (rec.type === "SALE_UDHAAR" && rec.udhaarDelta && rec.udhaarDelta.customerName) {
+                rec.udhaarDelta.change = computedSum;
+              }
             }
           }
 
@@ -4335,17 +4338,31 @@
             spokenText = `அண்ணாச்சி, ${it.name} ${numberToTamilWords(it.qty)} ${it.unit} ஸ்டாக் இருக்குங்க, ${it.unit} ${numberToTamilWords(it.price)} ரூபாய்.`;
           }
         }
-      } else if (currentLang === "ta" && db && (Number(db.totalAmount) || 0) >= 100 && (db.type === "SALE_CASH" || db.type === "SALE_GPAY" || db.type === "SALE_UDHAAR" || db.type === "UDHAAR_PAID")) {
-        const exactAmt = Math.round(Number(db.totalAmount));
-        const expectedWords = numberToTamilWords(exactAmt);
-        const firstToken = expectedWords.split(" ")[0];
-        if (firstToken && !spokenText.includes(firstToken)) {
-          const cust = db.customerName ? `${db.customerName} ` : "";
-          const modeLabel = db.type === "SALE_UDHAAR" ? "கடன் கணக்குல எழுதிட்டேங்க"
-                          : db.type === "SALE_GPAY" ? "ஜிபே கணக்குல ஏத்திட்டேங்க"
-                          : db.type === "UDHAAR_PAID" ? "வரவு வச்சிட்டேங்க"
-                          : "ரொக்கமா பில் போட்டாச்சுங்க";
-          spokenText = `சரிங்க அண்ணாச்சி, ${cust}மொத்தம் ${expectedWords} ரூபாய் ${modeLabel}!${lowSuffix}`;
+      } else if (db && (Number(db.totalAmount) || 0) > 0 && (db.type === "SALE_CASH" || db.type === "SALE_GPAY" || db.type === "SALE_UDHAAR" || db.type === "UDHAAR_PAID")) {
+        const exactAmt = +Number(db.totalAmount).toFixed(2);
+        const amtStr = String(exactAmt);
+        if (!displayText.includes(amtStr) && Array.isArray(db.items) && db.items.length > 0) {
+          const itemLine = db.items.map(i => `${i.itemName} ${i.qty} ${i.unit}`).join(", ");
+          const cust = db.customerName ? `${db.customerName} — ` : "";
+          const modeTxt = db.type === "SALE_UDHAAR" ? (currentLang === "en" ? "Credit" : "கடன்")
+                        : db.type === "SALE_GPAY" ? "GPay"
+                        : (currentLang === "en" ? "Cash" : "ரொக்கம்");
+          displayText = `${cust}${itemLine} | மொத்தம்: ₹${exactAmt} (${modeTxt})${lowSuffix}`;
+        }
+        if (currentLang === "ta" && exactAmt >= 1) {
+          const intAmt = Math.floor(exactAmt);
+          const expectedWords = numberToTamilWords(intAmt);
+          const firstToken = expectedWords.split(" ")[0];
+          if (firstToken && !spokenText.includes(firstToken)) {
+            const paise = Math.round((exactAmt - intAmt) * 100);
+            const paiseWords = paise === 50 ? " ஐம்பது பைசா" : paise > 0 ? ` ${numberToTamilWords(paise)} பைசா` : "";
+            const cust = db.customerName ? `${db.customerName} ` : "";
+            const modeLabel = db.type === "SALE_UDHAAR" ? "கடன் கணக்குல எழுதிட்டேங்க"
+                            : db.type === "SALE_GPAY" ? "ஜிபே கணக்குல ஏத்திட்டேங்க"
+                            : db.type === "UDHAAR_PAID" ? "வரவு வச்சிட்டேங்க"
+                            : "ரொக்கமா பில் போட்டாச்சுங்க";
+            spokenText = `சரிங்க அண்ணாச்சி, ${cust}மொத்தம் ${expectedWords} ரூபாய்${paiseWords} ${modeLabel}!${lowSuffix}`;
+          }
         }
       }
 

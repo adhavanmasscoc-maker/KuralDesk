@@ -38,9 +38,9 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - RUPEE-FIRST / BUDGET QUANTITY: If the user specifies rupees before item ("நூறு ரூபாய்க்கு சர்க்கரை"), compute qty = +(rupees / unitPrice).toFixed(2) and lineTotal = rupees!
    - ADVANCE DEDUCTION IN CREDIT: If the user adds credit items AND says to subtract a prior advance ("அட்வான்ஸ் ₹500 கழிச்சுக்கோங்க"), subtract the advance from totalAmount and udhaarDelta.change (e.g. 750 - 500 = 250).
    - Determine paymentMode strictly by keywords:
-     * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR".
+     * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR". NEVER use SALE_UDHAAR unless these credit words are spoken!
      * Else if "ஜிபே" / "gpay" / "google pay" / "upi" / "online" / "phonepe" / "paytm" / "scan" -> intent="SALE_GPAY", dbRecord.type="SALE_GPAY", paymentMode="GPAY".
-     * Else (default when no payment mode stated!) -> intent="SALE_CASH", dbRecord.type="SALE_CASH", paymentMode="CASH".
+     * Else (default when no payment mode stated!) -> intent="SALE_CASH", dbRecord.type="SALE_CASH", paymentMode="CASH" (with customerName=null, needsFollowUp=false).
    - INSTANT PAYMENT MODE SWITCH (CHANGE_PAYMENT_MODE):
      * Short follow-ups changing just-recorded bill ("இல்ல ஜிபே பண்ணிட்டாரு", "ஜிபே தான்", "gpay maathu", "கடனா மாத்து", "cash-a maathu") -> intent="CHANGE_PAYMENT_MODE", dbRecord.type="NONE", dbRecord.paymentMode="GPAY"|"UDHAAR"|"CASH".
    - CRITICAL UNLISTED ITEM, TAMIL SCRIPT & NO-GUESSED-PRICE RULE:
@@ -61,7 +61,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "பொருள் A + பொருள் B மொத்தம் எவ்வளவு" / "total evlo varum" (asking price quote for specific items WITHOUT saying bill/sale/kadan) -> intent="PRICE_QUOTE", dbRecord.type="NONE", stockDelta=[], populate dbRecord.items accurately with lineTotal = qty * unitPrice and totalAmount = sum(lineTotals).
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "வாங்கினவங்க பேரு" / "இன்னைக்கு யார் யார் வாங்குனா" / "லிஸ்ட் பண்ணு" / "எந்த டைம்" / "history" -> QUERY_HISTORY (inspect shopState.recentTransactions, list the customer names/items bought today in spokenReply & uiDisplayText, set uiCommand="TAB_KANAKKU", dbRecord.type="NONE").
-   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID (compute remaining balance cleanly).
+   - "கடன் கொடுத்துட்டான்" / "cash கொடுத்திருக்கான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" (even if user also asks "பாக்கி எவ்வளவு?") -> intent="UDHAAR_PAID", dbRecord.type="UDHAAR_PAID", totalAmount=<paid>, udhaarDelta={ customerName, change: -<paid> }, and state remaining balance cleanly.
    - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (use exact shopState.totalUdhaar & shopState.udhaarLedger without doing wrong mental math, set uiCommand="TAB_KADAN").
    - "இன்னைக்கு மொத்த விற்பனை எவ்வளவு" / "வியாபாரம்" / "today sales" -> CHECK_SALES (use exact shopState.todaySales & shopState.billCount, never misread 6115 as 1515, set uiCommand="TAB_KANAKKU").
 5. NAVIGATION & UI CONTROL (uiCommand):
