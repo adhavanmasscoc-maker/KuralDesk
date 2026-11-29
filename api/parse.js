@@ -56,7 +56,8 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "ஸ்டாக் காட்டு" / "stock tab" -> "TAB_STOCK"
    - "கடன் காட்டு" / "kadan list" -> "TAB_KADAN"
    - "கணக்கு காட்டு" / "kanakku" / "open ledger" -> "TAB_KANAKKU"
-   - "pesatha" / "mute pannu" -> "STOP_SPEAKING", "screen clear" -> "CLEAR_SCREEN", "reset db" -> "RESET_DB", "switch to gemini" -> "SWITCH_PROVIDER_GEMINI", "switch to groq" -> "SWITCH_PROVIDER_GROQ".
+   - "pesatha" / "mute pannu" -> "STOP_SPEAKING", "screen clear" / "எல்லாத்தையும் மறந்துவிடு" / "forget everything" -> "CLEAR_SCREEN" (intent="UI_CONTROL", needsFollowUp=false, pendingContext=null, dbRecord.type="NONE", concise 1-line confirmation), "reset db" -> "RESET_DB", "switch to gemini" -> "SWITCH_PROVIDER_GEMINI", "switch to groq" -> "SWITCH_PROVIDER_GROQ".
+   - ANTI-LOOP RULE: If a command lacks item, qty, or rupee amount, ask ONE short, crisp 1-line question for that missing detail and NEVER repeat long multi-sentence explanations.
 6. CONVERSATION CONTINUITY, ZERO-QUANTITY GUARDRAIL & MULTI-ACTION SUPPORT:
    - Always inspect chatHistory and pendingContext before responding! If interrupted ("hi", "proceed", "முன்னாடி சொன்னதை தொடரு"), recover earlier items/customer from chatHistory.
    - ZERO-QUANTITY GUARDRAIL: NEVER allow qty <= 0 in sales! If inventory is 0 or qty <= 0, set dbRecord.type="NONE", needsFollowUp=true, and ask for qty/restock.

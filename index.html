@@ -36,6 +36,10 @@
       user-select: none;
     }
 
+    input, textarea, select {
+      user-select: text;
+    }
+
     body {
       background: var(--bg);
       color: var(--text);
@@ -403,6 +407,53 @@
       cursor: pointer;
     }
     .tx-undo-bar:hover { background: #E5E7EB; }
+
+    .tx-actions-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #E5E7EB;
+    }
+
+    .tx-mini-btn {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #FAF5EA;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .tx-mini-btn.del { color: var(--danger); border-color: #FECACA; background: #FEF2F2; }
+    .tx-mini-btn.save { color: #FFF; background: var(--green); border-color: var(--green); }
+
+    .tx-edit-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 8px;
+      background: #FAF5EA;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .tx-edit-form input, .tx-edit-form select {
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #FFF;
+      color: var(--text);
+      min-width: 78px;
+      flex: 1 1 90px;
+    }
 
     /* Kadan (Credit) Pending Receivables Banner & Cards */
     .kadan-banner {
@@ -1292,7 +1343,10 @@
 
           <div class="section-head">
             <span data-i18n="convSectionTitle">💬 உரையாடல் பதிவு (Voice Log)</span>
-            <span data-i18n="timeHeader">நேரம்</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="syncStatusPill" style="font-size:0.72rem;font-weight:700;color:var(--green);">💾 சேமிக்கப்பட்டது</span>
+              <button onclick="clearConversationLog()" id="clearConvBtn" style="background:#FFF;border:1px solid var(--border);color:var(--danger);border-radius:8px;padding:3px 9px;font-size:0.74rem;font-weight:800;cursor:pointer;" data-i18n="clearLogBtn">🗑️ அழி</button>
+            </div>
           </div>
           <div class="list-box" id="convList"></div>
         </section>
@@ -1476,8 +1530,13 @@
         readyStatus: "தயார் — தட்டிப் பேசுங்க",
         listeningStatus: "🎙️ கேட்கிறேன் அண்ணாச்சி...",
         speakingStatus: "🔊 AI தமிழில் பேசுகிறது...",
-        processingStatus: "கணக்கு போடுகிறேன்...",
-        analyzingText: "ஆடியோவை ஆராய்ந்து கணக்கு போடுகிறேன்...",
+        processingStatus: "சரிபார்க்கிறேன்...",
+        analyzingText: "குரலை ஆராய்ந்து செயல்படுத்துகிறேன்...",
+        tabStatusHome: "பில் போடுகிறேன்...",
+        tabStatusStock: "ஸ்டாக் பார்க்கிறேன்...",
+        tabStatusKadan: "கணக்கு பார்க்கிறேன்...",
+        tabStatusKanakku: "சரிபார்க்கிறேன்...",
+        clearLogBtn: "🗑️ அழி",
         todaySalesLbl: "இன்றைய விற்பனை",
         totalUdhaarLbl: "மொத்த கடன்",
         billsLbl: "பில்கள்",
@@ -1514,8 +1573,13 @@
         readyStatus: "Ready — Tap Mic & Speak",
         listeningStatus: "🎙️ Listening Annachi...",
         speakingStatus: "🔊 AI Speaking...",
-        processingStatus: "Calculating...",
-        analyzingText: "Analyzing voice & rephrasing...",
+        processingStatus: "Checking...",
+        analyzingText: "Analyzing your voice and processing...",
+        tabStatusHome: "Preparing bill...",
+        tabStatusStock: "Checking stock...",
+        tabStatusKadan: "Checking ledger...",
+        tabStatusKanakku: "Checking...",
+        clearLogBtn: "🗑️ Clear",
         todaySalesLbl: "Today's Sales",
         totalUdhaarLbl: "Total Udhaar",
         billsLbl: "Bills",
@@ -1773,6 +1837,7 @@
       updateAlwaysLiveUI();
       renderLedger();
       renderConversations();
+      updateSyncStatusUI(true);
     }
 
     function toggleLanguage() {
@@ -1835,7 +1900,165 @@
      */
     function saveState() {
       localStorage.setItem("kuraldesk_db_v2", JSON.stringify(state));
+      updateSyncStatusUI(true);
       renderLedger();
+    }
+
+    let editingTxIndex = -1;
+
+    function resolveInventoryKey(itemName) {
+      const canon = toCanonicalTamilItemName(itemName || "");
+      return matchItemAlias(canon)
+        || Object.keys(state.inventory || {}).find(k => state.inventory[k].name === canon);
+    }
+
+    function getTxDisplayMeta(tx) {
+      const mode = tx.paymentMode || (tx.type === "SALE_UDHAAR" ? "UDHAAR" : tx.type === "SALE_GPAY" ? "GPAY" : null);
+      const isKadan = mode === "UDHAAR" || (!mode && /கடன்/.test(tx.desc || ""));
+      const isGpay = mode === "GPAY";
+      const isRestock = tx.type === "ADD_STOCK" || tx.type === "UDHAAR_PAID" || /வரவு/.test(tx.desc || "");
+      const tagClass = isKadan ? "tag-kadan" : isGpay ? "tag-gpay" : isRestock ? "tag-stock" : "tag-cash";
+      const tagText = isKadan ? (currentLang === "en" ? "Credit" : "கடன்")
+                    : isGpay ? "📱 GPay"
+                    : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
+                    : (currentLang === "en" ? "Cash" : "ரொக்கம்");
+      const title = tx.customer === "GPay விற்பனை" && currentLang === "en" ? "GPay Sale"
+                  : tx.customer || (isRestock ? (currentLang === "en" ? "Stock Added" : "ஸ்டாக் வரவு")
+                  : isGpay ? (currentLang === "en" ? "GPay Sale" : "GPay விற்பனை")
+                  : (currentLang === "en" ? "Cash Sale" : "ரொக்க விற்பனை"));
+      const itemsText = Array.isArray(tx.items) && tx.items.length
+        ? tx.items.map(i => `${i.qty} ${localizeUnit(i.unit)} ${localizeItemName(i.itemName)}`).join(", ")
+        : tx.desc;
+      return { mode: mode || (isKadan ? "UDHAAR" : isGpay ? "GPAY" : "CASH"), isRestock, tagClass, tagText, title, itemsText };
+    }
+
+    function reverseTransactionEffects(tx) {
+      if (!tx) return;
+      const amt = Number(tx.amount) || 0;
+      const isSale = tx.type === "SALE_CASH" || tx.type === "SALE_GPAY" || tx.type === "SALE_UDHAAR" || (!tx.type && amt > 0);
+      if (isSale && amt > 0) {
+        state.todaySales = Math.max(0, +(state.todaySales - amt).toFixed(2));
+        state.billCount = Math.max(0, state.billCount - 1);
+      }
+      const meta = getTxDisplayMeta(tx);
+      if (meta.mode === "UDHAAR" && tx.customer && amt > 0 && state.udhaar[tx.customer]) {
+        const rem = Math.max(0, +(state.udhaar[tx.customer] - amt).toFixed(2));
+        if (rem <= 0) delete state.udhaar[tx.customer];
+        else state.udhaar[tx.customer] = rem;
+      } else if (tx.type === "UDHAAR_PAID" && tx.customer && amt > 0) {
+        state.udhaar[tx.customer] = +(Number(state.udhaar[tx.customer] || 0) + amt).toFixed(2);
+      }
+      if (Array.isArray(tx.items)) {
+        tx.items.forEach(it => {
+          const k = resolveInventoryKey(it.itemName);
+          if (!k || !state.inventory[k]) return;
+          const q = Number(it.qty) || 0;
+          if (tx.type === "ADD_STOCK") {
+            state.inventory[k].qty = Math.max(0, +(state.inventory[k].qty - q).toFixed(2));
+          } else if (isSale) {
+            state.inventory[k].qty = +(state.inventory[k].qty + q).toFixed(2);
+          }
+        });
+      }
+    }
+
+    function openEditTransaction(idx) {
+      editingTxIndex = (editingTxIndex === idx) ? -1 : idx;
+      renderLedger();
+    }
+
+    function cancelEditTransaction() {
+      editingTxIndex = -1;
+      renderLedger();
+    }
+
+    function saveEditedTransaction(idx, prefix = "home") {
+      const tx = state.transactions[idx];
+      if (!tx) return;
+      const custInput = document.getElementById(`editCust_${prefix}_${idx}`);
+      const amtInput = document.getElementById(`editAmt_${prefix}_${idx}`);
+      const modeSelect = document.getElementById(`editMode_${prefix}_${idx}`);
+
+      pushUndoSnapshot();
+      const oldAmt = Number(tx.amount) || 0;
+      const oldMeta = getTxDisplayMeta(tx);
+      const oldCust = tx.customer;
+      const isSale = tx.type === "SALE_CASH" || tx.type === "SALE_GPAY" || tx.type === "SALE_UDHAAR" || (!tx.type && oldAmt > 0);
+
+      // Reverse previous udhaar & sales impact cleanly
+      if (isSale && oldAmt > 0) {
+        state.todaySales = Math.max(0, +(state.todaySales - oldAmt).toFixed(2));
+      }
+      if (oldMeta.mode === "UDHAAR" && oldCust && oldAmt > 0 && state.udhaar[oldCust]) {
+        const rem = Math.max(0, +(state.udhaar[oldCust] - oldAmt).toFixed(2));
+        if (rem <= 0) delete state.udhaar[oldCust];
+        else state.udhaar[oldCust] = rem;
+      }
+
+      const newCust = custInput ? custInput.value.trim() || null : oldCust;
+      const newAmt = amtInput ? Math.max(0, Number(amtInput.value) || 0) : oldAmt;
+      const newMode = modeSelect ? modeSelect.value : oldMeta.mode;
+
+      tx.customer = newCust;
+      tx.amount = newAmt;
+      if (tx.type !== "ADD_STOCK" && tx.type !== "UDHAAR_PAID") {
+        tx.paymentMode = newMode;
+        tx.type = newMode === "UDHAAR" ? "SALE_UDHAAR" : newMode === "GPAY" ? "SALE_GPAY" : "SALE_CASH";
+        if (newAmt > 0) state.todaySales = +(state.todaySales + newAmt).toFixed(2);
+        if (newMode === "UDHAAR" && newAmt > 0) {
+          const uName = newCust || "வாடிக்கையாளர்";
+          tx.customer = uName;
+          state.udhaar[uName] = +(Number(state.udhaar[uName] || 0) + newAmt).toFixed(2);
+        }
+      }
+      const itemSummary = Array.isArray(tx.items) && tx.items.length
+        ? tx.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
+        : (tx.desc || "");
+      const modePrefix = tx.type === "ADD_STOCK" ? "வரவு: "
+                       : newMode === "UDHAAR" ? `${tx.customer || "வாடிக்கையாளர்"} கடன்: `
+                       : newMode === "GPAY" ? `${tx.customer ? tx.customer + " " : ""}GPay: `
+                       : `${tx.customer ? tx.customer + " " : ""}ரொக்கம்: `;
+      tx.desc = `${modePrefix}${itemSummary}${newAmt ? ` (₹${newAmt})` : ""}`;
+
+      editingTxIndex = -1;
+      saveState();
+      speakTamil(
+        currentLang === "en" ? "Updated the entry cleanly, Annachi." : "சரி அண்ணாச்சி, பதிவைத் திருத்தி சேமிச்சிட்டேன்."
+      );
+    }
+
+    function deleteTransaction(idx) {
+      const tx = state.transactions[idx];
+      if (!tx) return;
+      pushUndoSnapshot();
+      reverseTransactionEffects(tx);
+      state.transactions.splice(idx, 1);
+      if (editingTxIndex === idx) editingTxIndex = -1;
+      else if (editingTxIndex > idx) editingTxIndex -= 1;
+      saveState();
+      speakTamil(
+        currentLang === "en" ? "Deleted that entry and restored totals, Annachi." : "சரி அண்ணாச்சி, அந்தப் பதிவை நீக்கி கணக்கைச் சரி பண்ணிட்டேன்."
+      );
+    }
+
+    function renderTxEditBox(tx, idx, prefix) {
+      const meta = getTxDisplayMeta(tx);
+      const isSale = tx.type !== "ADD_STOCK" && tx.type !== "UDHAAR_PAID";
+      const safeCust = String(tx.customer || "").replace(/"/g, "&quot;");
+      return `
+        <div class="tx-edit-form">
+          <input id="editCust_${prefix}_${idx}" type="text" value="${safeCust}" placeholder="${currentLang === "en" ? "Customer" : "வாடிக்கையாளர்"}" />
+          ${tx.type !== "ADD_STOCK" ? `<input id="editAmt_${prefix}_${idx}" type="number" min="0" step="1" value="${Number(tx.amount) || 0}" placeholder="₹" />` : ""}
+          ${isSale ? `
+            <select id="editMode_${prefix}_${idx}">
+              <option value="CASH" ${meta.mode === "CASH" ? "selected" : ""}>${currentLang === "en" ? "Cash" : "ரொக்கம்"}</option>
+              <option value="GPAY" ${meta.mode === "GPAY" ? "selected" : ""}>GPay</option>
+              <option value="UDHAAR" ${meta.mode === "UDHAAR" ? "selected" : ""}>${currentLang === "en" ? "Credit" : "கடன்"}</option>
+            </select>
+          ` : ""}
+          <button type="button" class="tx-mini-btn save" onclick="saveEditedTransaction(${idx}, '${prefix}')">${currentLang === "en" ? "✓ Save" : "✓ சேமி"}</button>
+          <button type="button" class="tx-mini-btn" onclick="cancelEditTransaction()">✕</button>
+        </div>`;
     }
 
     /**
@@ -1895,30 +2118,17 @@
         document.getElementById("kadanBannerVal").textContent = `₹${totalUdhaar.toLocaleString("en-IN")}`;
       }
 
-      // Render Home Screen Transaction Cards (with Cash / GPay / Kadan pills + 10s Undo strip)
+      // Render Home Screen Transaction Cards (separated Customer / Mode / Amount / Time + Quick Edit & Delete)
       const homeCardsEl = document.getElementById("homeTxCards");
       if (homeCardsEl) {
         homeCardsEl.innerHTML = state.transactions.length
           ? state.transactions.slice(0, 8).map((tx, idx) => {
-              const mode = tx.paymentMode || (tx.type === "SALE_UDHAAR" ? "UDHAAR" : tx.type === "SALE_GPAY" ? "GPAY" : null);
-              const isKadan = mode === "UDHAAR" || (!mode && /கடன்/.test(tx.desc || ""));
-              const isGpay = mode === "GPAY";
-              const isRestock = tx.type === "ADD_STOCK" || tx.type === "UDHAAR_PAID" || /வரவு/.test(tx.desc || "");
-              const tagClass = isKadan ? "tag-kadan" : isGpay ? "tag-gpay" : isRestock ? "tag-stock" : "tag-cash";
-              const tagText = isKadan ? (currentLang === "en" ? "Credit" : "கடன்")
-                            : isGpay ? "📱 GPay"
-                            : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
-                            : (currentLang === "en" ? "Cash" : "ரொக்கம்");
-              const title = tx.customer === "GPay விற்பனை" && currentLang === "en" ? "GPay Sale"
-                          : tx.customer || (isRestock ? (currentLang === "en" ? "Stock Added" : "ஸ்டாக் வரவு")
-                          : isGpay ? (currentLang === "en" ? "GPay Sale" : "GPay விற்பனை")
-                          : (currentLang === "en" ? "Cash Sale" : "ரொக்க விற்பனை"));
-              const itemsText = Array.isArray(tx.items) && tx.items.length
-                ? tx.items.map(i => `${i.qty} ${localizeUnit(i.unit)} ${localizeItemName(i.itemName)}`).join(", ")
-                : tx.desc;
+              const { tagClass, tagText, title, itemsText } = getTxDisplayMeta(tx);
               const undoStrip = (idx === 0 && undoActive && state.undoStack.length)
                 ? `<button class="tx-undo-bar" onclick="undoLastTransaction()">${currentLang === "en" ? "10-sec ↺ Undo Last Bill" : "10-வினாடி ↺ ரத்துசெய்"}</button>`
                 : "";
+              const editLabel = currentLang === "en" ? "✏️ Edit" : "✏️ திருத்து";
+              const delLabel = currentLang === "en" ? "🗑️ Delete" : "🗑️ நீக்கு";
               return `
                 <div class="tx-card">
                   <div class="tx-card-body">
@@ -1933,6 +2143,11 @@
                       </div>
                       <span class="tx-amt">${tx.amount ? `₹${Number(tx.amount).toLocaleString("en-IN")}` : "✓"}</span>
                     </div>
+                    <div class="tx-actions-bar">
+                      <button type="button" class="tx-mini-btn" onclick="openEditTransaction(${idx})">${editLabel}</button>
+                      <button type="button" class="tx-mini-btn del" onclick="deleteTransaction(${idx})">${delLabel}</button>
+                    </div>
+                    ${editingTxIndex === idx ? renderTxEditBox(tx, idx, "home") : ""}
                   </div>
                   ${undoStrip}
                 </div>`;
@@ -1997,16 +2212,26 @@
           }).join("")
         : `<div class="list-row" style="color:var(--muted);">${currentLang === "en" ? "No pending credit right now." : "கடன் பாக்கி இல்லை!"}</div>`;
 
-      // Render Kanakku Full Transactions List
+      // Render Kanakku Full Transactions List with structured Customer / Payment Badge / Amount / Time + Quick Edit & Delete
       document.getElementById("txList").innerHTML = state.transactions.length
-        ? state.transactions.slice(0, 15).map(tx => {
-            const label = Array.isArray(tx.items) && tx.items.length && currentLang === "en"
-              ? `${tx.customer === "GPay விற்பனை" ? "GPay" : (tx.customer || "Sale")}: ${tx.items.map(i => `${i.qty} ${localizeUnit(i.unit)} ${localizeItemName(i.itemName)}`).join(", ")} (₹${tx.amount})`
-              : tx.desc;
+        ? state.transactions.slice(0, 15).map((tx, idx) => {
+            const { tagClass, tagText, title, itemsText } = getTxDisplayMeta(tx);
+            const editLabel = currentLang === "en" ? "✏️ Edit" : "✏️ திருத்து";
+            const delLabel = currentLang === "en" ? "🗑️ Delete" : "🗑️ நீக்கு";
             return `
-            <div class="list-row">
-              <span>${label}</span>
-              <span style="color:var(--muted); font-size:0.78rem; white-space:nowrap;">${tx.time || ""}</span>
+            <div class="list-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span style="font-weight:800;font-size:0.86rem;">${title} <span class="tag-pill ${tagClass}" style="margin-left:4px;">${tagText}</span></span>
+                <span style="font-weight:800;color:var(--text);">${tx.amount ? `₹${Number(tx.amount).toLocaleString("en-IN")}` : "✓"} <small style="color:var(--muted);font-weight:600;margin-left:6px;">${tx.time || ""}</small></span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:0.82rem;color:#374151;">${itemsText}</span>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" class="tx-mini-btn" onclick="openEditTransaction(${idx})">${editLabel}</button>
+                  <button type="button" class="tx-mini-btn del" onclick="deleteTransaction(${idx})">${delLabel}</button>
+                </div>
+              </div>
+              ${editingTxIndex === idx ? renderTxEditBox(tx, idx, "ledger") : ""}
             </div>`;
           }).join("")
         : `<div class="list-row" style="color:var(--muted);">${uiStrings[currentLang].emptyBills}</div>`;
@@ -2150,8 +2375,41 @@
      * @param {string} text - Spoken/displayed message text.
      * @param {Object} meta - Optional metadata (spokenText, intent, uiCommand).
      */
+    function clearConversationLog() {
+      conversationLog = [];
+      chatHistory.length = 0;
+      pendingContext = null;
+      lastValidUtterance = "";
+      unclearRetryCount = 0;
+      lastUnclearSignature = "";
+      localStorage.removeItem("kuraldesk_conversations_v1");
+      renderConversations();
+    }
+
+    function updateSyncStatusUI(savedNow = false) {
+      const pill = document.getElementById("syncStatusPill");
+      if (!pill) return;
+      if (!navigator.onLine) {
+        pill.style.color = "var(--warn-text)";
+        pill.textContent = currentLang === "en" ? "📴 Offline — Saved Locally" : "📴 ஆஃப்லைன் — உள்ளூரில் சேமிப்பு";
+      } else {
+        pill.style.color = "var(--green)";
+        pill.textContent = currentLang === "en"
+          ? (savedNow ? "💾 Saved & Synced" : "💾 Saved Locally")
+          : (savedNow ? "💾 சேமிக்கப்பட்டது" : "💾 உள்ளூரில் சேமிப்பு");
+      }
+    }
+
+    window.addEventListener("online", () => updateSyncStatusUI(true));
+    window.addEventListener("offline", () => updateSyncStatusUI(false));
+
     function pushChatHistory(role, text, meta = {}) {
       if (!text) return;
+      // Avoid flooding Voice Log with consecutive identical unclear prompts
+      const latest = conversationLog[0];
+      if (role === "assistant" && latest && latest.role === "assistant" && latest.text === text && (meta.intent === "UNKNOWN" || meta.isClarification)) {
+        return;
+      }
       chatHistory.push({ role, text });
       if (chatHistory.length > 6) chatHistory.shift();
 
@@ -2173,11 +2431,17 @@
       localStorage.setItem("kuraldesk_conversations_v1", JSON.stringify(conversationLog));
       renderConversations();
 
-      fetch("/api/conversation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entry })
-      }).catch(() => {});
+      if (navigator.onLine) {
+        fetch("/api/conversation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entry })
+        })
+          .then(r => { if (r.ok) updateSyncStatusUI(true); })
+          .catch(() => updateSyncStatusUI(false));
+      } else {
+        updateSyncStatusUI(false);
+      }
     }
     let alwaysLive = false;
     let serverHasGroq = false;
@@ -2525,7 +2789,7 @@
         .replace(/>/g, "&gt;");
       const highlighted = escaped
         .replace(/(\d+(?:\.\d+)?\s*(?:கிலோ|லிட்டர்|பாக்கெட்|கட்டு|kg|l|litres?)?)/gi, '<span class="hl-qty">$1</span>')
-        .replace(/(பொன்னி அரிசி|துவரம் பருப்பு|சர்க்கரை|சமையல் எண்ணெய்|கீரை கட்டு|மேகி பாக்கெட்|பால்|பிஸ்கட்|முட்டை|சோப்பு|rice|dal|sugar|oil|maggi|milk)/gi, '<span class="hl-item">$1</span>');
+        .replace(/(பொன்னி அரிசி|துவரம் பருப்பு|சர்க்கரை|சமையல் எண்ணெய்|கீரை கட்டு|சீரக சம்பா|செவ்வாழை|தக்காளி|வெங்காயம்|மேகி பாக்கெட்|பால்|பிஸ்கட்|முட்டை|சோப்பு|rice|dal|sugar|oil|maggi|milk|seeraga samba)/gi, '<span class="hl-item">$1</span>');
       el.innerHTML = `"${highlighted}"`;
     }
 
@@ -2565,22 +2829,63 @@
     }
 
     let latestRequestId = 0;
+    let unclearRetryCount = 0;
+    let lastUnclearSignature = "";
+
+    function getDynamicProcessingStatus() {
+      const dict = uiStrings[currentLang];
+      if (activeTab === "home") return dict.tabStatusHome || dict.processingStatus;
+      if (activeTab === "stock") return dict.tabStatusStock || dict.processingStatus;
+      if (activeTab === "kadan") return dict.tabStatusKadan || dict.processingStatus;
+      return dict.tabStatusKanakku || dict.processingStatus;
+    }
+
+    function isForgetResetCommand(text) {
+      return /(?:எல்லாத்தையும்|எல்லாம்|பழையதை|கணக்கை)?\s*மறந்து(?:விடு|டு)|forget\s*(?:everything|all|context|history)|புதுசா\s*ஆரம்பி|reset\s*context/i.test(String(text || ""));
+    }
+
+    function handleForgetReset() {
+      pendingContext = null;
+      lastValidUtterance = "";
+      lastActionCompleted = true;
+      chatHistory.length = 0;
+      unclearRetryCount = 0;
+      lastUnclearSignature = "";
+      localStorage.removeItem("kuraldesk_draft_v1");
+      executeUiCommand("CLEAR_SCREEN");
+      const badge = document.getElementById("statusBadge");
+      const dict = uiStrings[currentLang];
+      if (badge) {
+        badge.textContent = dict.readyStatus;
+        badge.className = "status-pill";
+      }
+      const msg = currentLang === "en"
+        ? "Cleared old context, Annachi. Ready for your next command!"
+        : "சரி அண்ணாச்சி, பழையதை எல்லாம் மறந்துட்டேன். புதுசா சொல்லுங்க!";
+      lastTamilReply = msg;
+      const replyEl = document.getElementById("aiReply");
+      if (replyEl) {
+        replyEl.classList.remove("typing");
+        replyEl.textContent = msg;
+      }
+    }
 
     /**
-     * Shows an immediate 0ms inline loading spinner & status pill so teammates never see stale silence.
+     * Shows an immediate 0ms inline loading spinner & dynamic tab-aware status pill.
      */
     function showProcessingState(isAudio = false) {
       const dict = uiStrings[currentLang];
       const badge = document.getElementById("statusBadge");
       const replyEl = document.getElementById("aiReply");
+      const pillText = getDynamicProcessingStatus();
       clearInterval(typingTimer);
       if (badge) {
-        badge.textContent = dict.processingStatus;
+        badge.textContent = pillText;
         badge.className = "status-pill listening";
       }
       if (replyEl) {
         replyEl.classList.remove("typing");
-        replyEl.innerHTML = `<span class="spinner"></span> ${isAudio ? dict.analyzingText : dict.processingStatus}`;
+        replyEl.innerHTML = `<span class="spinner"></span> ${isAudio ? dict.analyzingText : pillText}`;
       }
     }
 
@@ -3271,6 +3576,27 @@
       if (parsed.rephrased_input) {
         renderLiveHeard(parsed.rephrased_input);
       }
+      const isUnclearOrFollowUp = parsed.intent === "UNKNOWN" || Boolean(parsed.needsFollowUp);
+      if (isUnclearOrFollowUp) {
+        const sig = `${parsed.intent}|${parsed.pendingContext?.missingField || ""}`;
+        unclearRetryCount = (sig === lastUnclearSignature) ? (unclearRetryCount + 1) : 1;
+        lastUnclearSignature = sig;
+        if (unclearRetryCount >= 2) {
+          // Break repetitive clarification loop after 2 consecutive unclear turns
+          pendingContext = null;
+          lastValidUtterance = "";
+          unclearRetryCount = 0;
+          lastUnclearSignature = "";
+          const crispPrompt = currentLang === "en"
+            ? "Annachi, please tap the mic and say just the item name and quantity/amount clearly."
+            : "அண்ணாச்சி, பொருள் பெயரும் அளவும் (அல்லது ரூபாய்) மட்டும் தெளிவா ஒருமுறை சொல்லுங்க.";
+          speakTamil(crispPrompt, crispPrompt, { intent: "UNKNOWN", isClarification: true });
+          return;
+        }
+      } else {
+        unclearRetryCount = 0;
+        lastUnclearSignature = "";
+      }
       pendingContext = parsed.needsFollowUp
         ? { ...(parsed.pendingContext || { intent: parsed.intent }), expiresAt: Date.now() + 45000 }
         : null;
@@ -3281,6 +3607,12 @@
       let cleanedText = normalizePhoneticTranscript(deduplicateTranscript(spokenText));
       if (!cleanedText) return;
 
+      // 0. Clean "Forget Everything" / Reset Context command (never logs messy run-on text)
+      if (isForgetResetCommand(cleanedText)) {
+        handleForgetReset();
+        return;
+      }
+
       // 1. Ignore accidental filler greetings ("hi", "hello") without erasing saved cut-off speech
       if (isAccidentalTrigger(cleanedText)) {
         document.getElementById("statusBadge").textContent = currentLang === "en"
@@ -3290,6 +3622,11 @@
       }
 
       const reqId = existingReqId || ++latestRequestId;
+
+      // Persist local draft immediately for offline resilience
+      try {
+        localStorage.setItem("kuraldesk_draft_v1", JSON.stringify({ text: cleanedText, savedAt: Date.now() }));
+      } catch {}
 
       // 2. Continuity: Resume cut-off command OR auto-merge fragment within 15 seconds if prior bill didn't finish
       let payloadTranscript = cleanedText;
@@ -3395,6 +3732,7 @@
           const data = await res.json();
           if (reqId !== latestRequestId) return;
           if (data.ok && data.parsed) {
+            try { localStorage.removeItem("kuraldesk_draft_v1"); } catch {}
             applyParsedAiResponse(data.parsed);
             return;
           }
@@ -3417,11 +3755,10 @@
       }
 
       pendingContext = null;
-      speakTamil(
-        currentLang === "en"
-          ? `Sorry Annachi, I didn't catch "${cleanedText}". Please say the item name and quantity or amount clearly.`
-          : `மன்னிக்கவும் அண்ணாச்சி, "${cleanedText}" சரியா புரியல. பொருள் பெயரும் அளவும் தெளிவா சொல்லுங்க.`
-      );
+      const crispFallback = currentLang === "en"
+        ? "Didn't catch that, Annachi. Please say the item name and quantity or amount."
+        : "சரியா புரியல அண்ணாச்சி. பொருள் பெயரும் அளவும் மட்டும் தெளிவா சொல்லுங்க.";
+      speakTamil(crispFallback, crispFallback, { intent: "UNKNOWN", isClarification: true });
     }
 
     /**
@@ -4015,11 +4352,17 @@
           if (reqId !== latestRequestId) return;
 
           if (data && data.ok && data.parsed) {
-            const cleanHeard = data.parsed.rephrased_input || data.transcript || fallbackText;
+            const rawSpoken = data.transcript || fallbackText;
+            if (isForgetResetCommand(rawSpoken) || data.parsed.uiCommand === "CLEAR_SCREEN") {
+              handleForgetReset();
+              return;
+            }
+            const cleanHeard = data.parsed.rephrased_input || rawSpoken;
             if (cleanHeard) {
               renderLiveHeard(cleanHeard);
               pushChatHistory("user", cleanHeard);
             }
+            try { localStorage.removeItem("kuraldesk_draft_v1"); } catch {}
             applyParsedAiResponse(data.parsed);
             return;
           }
@@ -4210,6 +4553,7 @@
       updateMuteUI();
       renderLedger();
       renderConversations();
+      updateSyncStatusUI(true);
 
       // Check server key & audio STT availability on boot
       fetch("/api/health")
