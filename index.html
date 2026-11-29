@@ -1704,7 +1704,8 @@
       "பால்": "Milk",
       "பிஸ்கட்": "Biscuit",
       "முட்டை": "Egg",
-      "சோப்பு": "Soap"
+      "சோப்பு": "Soap",
+      "இருட்டுக்கடை அல்வா": "Iruttukadai Halwa"
     };
 
     const UNIT_EN_MAP = {
@@ -1736,6 +1737,8 @@
       if (/biscuit|பிஸ்கட்/i.test(s)) return "பிஸ்கட்";
       if (/muttai|egg|முட்டை/i.test(s)) return "முட்டை";
       if (/soap|சோப்பு/i.test(s)) return "சோப்பு";
+      if (/iruttuk\s*kadai|iruttukadai|இருட்டு\s*கடை|இருட்டுக்கடை|இரண்டு\s*கடை.*அல்வா|halwa|அல்வா/i.test(s)) return "இருட்டுக்கடை அல்வா";
+      if (/vazhai|banana|வாழைப்பழம்/i.test(s)) return "வாழைப்பழம்";
       return s;
     }
 
@@ -1990,13 +1993,16 @@
       const isKadan = mode === "UDHAAR" || (!mode && /கடன்/.test(tx.desc || ""));
       const isGpay = mode === "GPAY";
       const isRestock = tx.type === "ADD_STOCK" || tx.type === "UDHAAR_PAID" || /வரவு/.test(tx.desc || "");
-      const tagClass = isKadan ? "tag-kadan" : isGpay ? "tag-gpay" : isRestock ? "tag-stock" : "tag-cash";
+      const isAdjust = tx.type === "ADJUST_STOCK" || /கழிவு/.test(tx.desc || "");
+      const tagClass = isKadan ? "tag-kadan" : isGpay ? "tag-gpay" : isAdjust ? "tag-kadan" : isRestock ? "tag-stock" : "tag-cash";
       const tagText = isKadan ? (currentLang === "en" ? "Credit" : "கடன்")
                     : isGpay ? "📱 GPay"
+                    : isAdjust ? (currentLang === "en" ? "Spoilage" : "கழிவு")
                     : isRestock ? (currentLang === "en" ? "Stock/Paid" : "வரவு")
                     : (currentLang === "en" ? "Cash" : "ரொக்கம்");
       const title = tx.customer === "GPay விற்பனை" && currentLang === "en" ? "GPay Sale"
-                  : tx.customer || (isRestock ? (currentLang === "en" ? "Stock Added" : "ஸ்டாக் வரவு")
+                  : tx.customer || (isAdjust ? (currentLang === "en" ? "Stock Deducted" : "ஸ்டாக் கழிவு")
+                  : isRestock ? (currentLang === "en" ? "Stock Added" : "ஸ்டாக் வரவு")
                   : isGpay ? (currentLang === "en" ? "GPay Sale" : "GPay விற்பனை")
                   : (currentLang === "en" ? "Cash Sale" : "ரொக்க விற்பனை"));
       const itemsText = Array.isArray(tx.items) && tx.items.length
@@ -2028,7 +2034,7 @@
           const q = Number(it.qty) || 0;
           if (tx.type === "ADD_STOCK") {
             state.inventory[k].qty = Math.max(0, +(state.inventory[k].qty - q).toFixed(2));
-          } else if (isSale) {
+          } else if (isSale || tx.type === "ADJUST_STOCK") {
             state.inventory[k].qty = +(state.inventory[k].qty + q).toFixed(2);
           }
         });
@@ -4105,10 +4111,28 @@
         for (const rec of dbList) {
           const isSaleRec = rec.type === "SALE_CASH" || rec.type === "SALE_GPAY" || rec.type === "SALE_UDHAAR";
           const isPriceUpdateRec = rec.type === "UPDATE_PRICE";
+          const isAdjustRec = rec.type === "ADJUST_STOCK";
           const hasInvalidZeroQty = Array.isArray(rec.items) && rec.items.length > 0 && rec.items.every(i => (Number(i.qty) || 0) <= 0);
           // Zero-Quantity & Zero-Amount Guardrail: NEVER save 0 கிலோ phantom entries (except standalone UPDATE_PRICE)!
-          if ((isSaleRec && ((Number(rec.totalAmount) || 0) <= 0 || hasInvalidZeroQty)) || (rec.type === "ADD_STOCK" && hasInvalidZeroQty)) {
+          if ((isSaleRec && ((Number(rec.totalAmount) || 0) <= 0 || hasInvalidZeroQty)) || ((rec.type === "ADD_STOCK" || isAdjustRec) && hasInvalidZeroQty)) {
             continue;
+          }
+
+          // Recompute exact item sum for multi-item sales unless an explicit advance deduction was requested
+          if (isSaleRec && Array.isArray(rec.items) && rec.items.length > 0) {
+            const computedSum = +rec.items.reduce((sum, it) => {
+              const k = resolveInventoryKey(it.itemName);
+              const invP = k && state.inventory[k] ? Number(state.inventory[k].price) || 0 : 0;
+              const unitP = Number(it.unitPrice) > 0 ? Number(it.unitPrice) : invP;
+              const q = Number(it.qty) || 0;
+              const line = +(q * unitP).toFixed(2);
+              if (line > 0) it.lineTotal = line;
+              return sum + (line > 0 ? line : (Number(it.lineTotal) || 0));
+            }, 0).toFixed(2);
+            const hasAdvanceNote = /அட்வான்ஸ்|advance|கழி/i.test(rec.rawTranscript || "");
+            if (computedSum > 0 && (!hasAdvanceNote || Number(rec.totalAmount) > computedSum)) {
+              rec.totalAmount = computedSum;
+            }
           }
 
           if (!committedAnyMutation) pushUndoSnapshot();
@@ -4132,7 +4156,7 @@
               const matchedLine = Array.isArray(rec.items)
                 ? (rec.items.find(i => toCanonicalTamilItemName(i.itemName) === toCanonicalTamilItemName(s.itemName)) || rec.items[0])
                 : null;
-              const isRestockDelta = rec.type === "ADD_STOCK" || (s.change || 0) > 0;
+              const isRestockDelta = !isAdjustRec && (rec.type === "ADD_STOCK" || (s.change || 0) > 0);
               const spokenUnitPrice = (fallbackMentionedPrice > 0 ? fallbackMentionedPrice : Number(matchedLine?.unitPrice)) || 0;
               const key = ensureInventoryItem(s.itemName, matchedLine?.unit || (isRestockDelta ? "கிலோ" : "பீஸ்"), spokenUnitPrice, isRestockDelta, Math.abs(s.change || 0));
               if (key && state.inventory[key]) {
@@ -4178,6 +4202,7 @@
             ? rec.items.map(i => `${i.qty || ""} ${i.unit || ""} ${i.itemName || ""}`.trim()).join(", ")
             : (parsed.uiDisplayText || rec.rawTranscript || "");
           const prefix = isPriceUpdateRec ? "விலை: "
+                       : isAdjustRec ? "கழிவு: "
                        : rec.type === "ADD_STOCK" ? "வரவு: "
                        : rec.type === "UDHAAR_PAID" ? `${rec.customerName || ""} வரவு: `
                        : resolvedMode === "UDHAAR" ? `${rec.customerName || ""} கடன்: `
@@ -4234,16 +4259,41 @@
       let spokenText = (parsed.spokenReply || parsed.tamil_reply || displayText) + lowSuffix;
 
       // Deterministic State-Truth Guardrail: NEVER allow LLM arithmetic or Tamil-number misreading on live ledger totals!
-      if (parsed.intent === "CHECK_SALES") {
+      if (parsed.intent === "PRICE_QUOTE" || (parsed.intent === "CHECK_SALES" && Array.isArray(db?.items) && db.items.length > 0 && db.type === "NONE")) {
+        const lineDetails = (db?.items || []).map(it => {
+          const k = resolveInventoryKey(it.itemName);
+          const invItem = k ? state.inventory[k] : null;
+          const unitP = Number(it.unitPrice) > 0 ? Number(it.unitPrice) : (invItem ? Number(invItem.price) || 0 : 0);
+          const q = Number(it.qty) || 0;
+          const lineTotal = +(q * unitP).toFixed(2);
+          return { name: invItem ? invItem.name : toCanonicalTamilItemName(it.itemName), qty: q, unit: invItem ? invItem.unit : (it.unit || "கிலோ"), unitPrice: unitP, lineTotal };
+        });
+        const exactQuoteTotal = +lineDetails.reduce((s, d) => s + d.lineTotal, 0).toFixed(2);
+        const summaryEn = lineDetails.map(d => `${d.qty} ${localizeUnit(d.unit)} ${localizeItemName(d.name)} (₹${d.lineTotal})`).join(", ");
+        const summaryTa = lineDetails.map(d => `${d.name} ${d.qty} ${d.unit} (₹${d.lineTotal})`).join(", ");
+        if (currentLang === "en") {
+          displayText = `Estimate: ₹${exactQuoteTotal.toLocaleString("en-IN")} — ${summaryEn}`;
+          spokenText = `Annachi, the total comes to ${exactQuoteTotal} rupees for ${lineDetails.map(d => `${d.qty} ${localizeUnit(d.unit)} ${localizeItemName(d.name)}`).join(", ")}.`;
+        } else {
+          displayText = `மொத்த மதிப்பு: ₹${exactQuoteTotal.toLocaleString("en-IN")} — ${summaryTa}`;
+          const intPart = Math.floor(exactQuoteTotal);
+          const paise = Math.round((exactQuoteTotal - intPart) * 100);
+          const paiseWords = paise === 50 ? " ஐம்பது பைசா" : paise > 0 ? ` ${numberToTamilWords(paise)} பைசா` : "";
+          spokenText = `சரிங்க அண்ணாச்சி, மொத்தம் ${numberToTamilWords(intPart)} ரூபாய்${paiseWords} ஆகுதுங்க!`;
+        }
+      } else if (parsed.intent === "CHECK_SALES") {
         const totalSales = Math.round(Number(state.todaySales) || 0);
+        const creditSalesSum = Math.round(state.transactions
+          .filter(tx => tx.paymentMode === "UDHAAR" || tx.type === "SALE_UDHAAR")
+          .reduce((s, tx) => s + (Number(tx.amount) || 0), 0));
         const totalUdhaar = Math.round(Object.values(state.udhaar || {}).reduce((s, v) => s + (Number(v) || 0), 0));
         const bills = Number(state.billCount) || 0;
         if (currentLang === "en") {
-          displayText = `Today's Total Sales: ₹${totalSales.toLocaleString("en-IN")} (${bills} bills) | Pending Credit: ₹${totalUdhaar.toLocaleString("en-IN")}`;
-          spokenText = `Annachi, today's total sales across ${bills} bills is ${totalSales} rupees, and pending credit is ${totalUdhaar} rupees.`;
+          displayText = `Today's Sales: ₹${totalSales.toLocaleString("en-IN")} (${bills} bills) | Credit Sales: ₹${creditSalesSum.toLocaleString("en-IN")} | Pending Credit: ₹${totalUdhaar.toLocaleString("en-IN")}`;
+          spokenText = `Annachi, today's total sales across ${bills} bills is ${totalSales} rupees, credit sales is ${creditSalesSum} rupees, and total pending credit is ${totalUdhaar} rupees.`;
         } else {
-          displayText = `இன்னைக்கு மொத்த விற்பனை: ₹${totalSales.toLocaleString("en-IN")} (${bills} பில்கள்)${totalUdhaar > 0 ? ` | கடன் பாக்கி: ₹${totalUdhaar.toLocaleString("en-IN")}` : ""}`;
-          spokenText = `அண்ணாச்சி, இன்னைக்கு மொத்தம் ${numberToTamilWords(bills)} பில்லுல ${numberToTamilWords(totalSales)} ரூபாய் வியாபாரம் ஆயிடுச்சுங்க${totalUdhaar > 0 ? `, கடன் பாக்கி ${numberToTamilWords(totalUdhaar)} ரூபாய் இருக்குங்க` : ""}.`;
+          displayText = `இன்னைக்கு மொத்த விற்பனை: ₹${totalSales.toLocaleString("en-IN")} (${bills} பில்கள்) | கடன் விற்பனை: ₹${creditSalesSum.toLocaleString("en-IN")}${totalUdhaar > 0 ? ` | மொத்த பாக்கி: ₹${totalUdhaar.toLocaleString("en-IN")}` : ""}`;
+          spokenText = `அண்ணாச்சி, இன்னைக்கு மொத்தம் ${numberToTamilWords(bills)} பில்லுல ${numberToTamilWords(totalSales)} ரூபாய் வியாபாரம் ஆயிடுச்சுங்க, கடன் விற்பனை ${numberToTamilWords(creditSalesSum)} ரூபாய்${totalUdhaar > 0 ? `, மொத்த கடன் பாக்கி ${numberToTamilWords(totalUdhaar)} ரூபாய் இருக்குங்க` : ""}.`;
         }
       } else if (parsed.intent === "CHECK_UDHAAR") {
         const entries = Object.entries(state.udhaar || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => Number(b[1]) - Number(a[1]));

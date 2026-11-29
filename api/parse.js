@@ -32,7 +32,11 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - If user says "10kg stock vandhiruku" WITHOUT naming an item, set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", qty: 10, unit: "kg", missingField: "item" }, and ask which item arrived.
 3. 3-WAY PAYMENT MODE RULE (CASH | GPAY | UDHAAR) & DYNAMIC UNLISTED ITEMS:
    - Customer name ("முருகன்", "செல்வம்", "சங்கர்", "குமார்") does NOT automatically mean UDHAAR! Customers also pay Cash or GPay.
+   - NEVER ask for "customerName" on SALE_CASH, SALE_GPAY, or PRICE_QUOTE! Walk-in cash/GPay customers do NOT need a name (set customerName=null, needsFollowUp=false). ONLY SALE_UDHAAR or UDHAAR_PAID requires a customer name.
    - NAME vs ITEM DISAMBIGUATION: NEVER confuse Tamil customer names like "சங்கர்" / "சங்கருக்கு" / "Sankar" / "சங்கர" with "சர்க்கரை" (sugar) when followed by கடன்/உதார்/வாங்கினான்/பில் or another item (e.g. "சங்கர் 2 கிலோ அரிசி கடன்" -> customerName="சங்கர்", item="பொன்னி அரிசி", NOT sugar!).
+   - MID-SENTENCE SELF-CORRECTION: If the user says "X இல்ல Y" (e.g., "ஒரு டஜன் இல்ல ஒரு கிலோ", "12 கிலோ இல்ல 8 கிலோ தான்"), DISCARD X completely and keep ONLY Y!
+   - RUPEE-FIRST / BUDGET QUANTITY: If the user specifies rupees before item ("நூறு ரூபாய்க்கு சர்க்கரை"), compute qty = +(rupees / unitPrice).toFixed(2) and lineTotal = rupees!
+   - ADVANCE DEDUCTION IN CREDIT: If the user adds credit items AND says to subtract a prior advance ("அட்வான்ஸ் ₹500 கழிச்சுக்கோங்க"), subtract the advance from totalAmount and udhaarDelta.change (e.g. 750 - 500 = 250).
    - Determine paymentMode strictly by keywords:
      * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR".
      * Else if "ஜிபே" / "gpay" / "google pay" / "upi" / "online" / "phonepe" / "paytm" / "scan" -> intent="SALE_GPAY", dbRecord.type="SALE_GPAY", paymentMode="GPAY".
@@ -53,9 +57,11 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
        1) If the user ALSO mentions a new price per unit (e.g. "பொன்னி அரிசி 20 கிலோ சேர்த்து விலையை 65 ரூபாய் மாத்து" or "10kg banana arrived price 60"), set dbRecord.items=[{ itemName, qty, unit, unitPrice: 65, lineTotal: 0 }] with the NEW spoken price (NEVER keep the old catalog price), and confirm the new price in spokenReply & uiDisplayText!
        2) If the item is NEW (not in shopState.inventory) OR has price 0 in shopState.inventory AND user did NOT mention any price/rate (e.g. "10 கிலோ வாழைப்பழம் வந்தது"), still record ADD_STOCK in stockDelta AND set needsFollowUp=true, pendingContext={ intent: "UPDATE_PRICE", qty, unit, items:[{ name: <itemName>, qty, unit }], missingField: "unitPrice" }, and ask Annachi what the price per unit is!
    - "விலை மாத்து" / "விலை 65" / "price change" / "rate maathu" (price change without adding stock) -> intent="UPDATE_PRICE", dbRecord.type="UPDATE_PRICE", dbRecord.items=[{ itemName, qty: 0, unit, unitPrice: 65, lineTotal: 0 }], stockDelta=[], totalAmount=0.
+   - "கெட்டுப்போச்சு" / "வீணாப்போச்சு" / "spoilage" / "ஸ்டாக்ல இருந்து கழிச்சிடுங்க" (spoilage/shrinkage, NOT a customer sale) -> intent="ADJUST_STOCK", dbRecord.type="ADJUST_STOCK", totalAmount=0, stockDelta=[{ itemName, change: -qty }], udhaarDelta=null.
+   - "பொருள் A + பொருள் B மொத்தம் எவ்வளவு" / "total evlo varum" (asking price quote for specific items WITHOUT saying bill/sale/kadan) -> intent="PRICE_QUOTE", dbRecord.type="NONE", stockDelta=[], populate dbRecord.items accurately with lineTotal = qty * unitPrice and totalAmount = sum(lineTotals).
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "வாங்கினவங்க பேரு" / "இன்னைக்கு யார் யார் வாங்குனா" / "லிஸ்ட் பண்ணு" / "எந்த டைம்" / "history" -> QUERY_HISTORY (inspect shopState.recentTransactions, list the customer names/items bought today in spokenReply & uiDisplayText, set uiCommand="TAB_KANAKKU", dbRecord.type="NONE").
-   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID.
+   - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID (compute remaining balance cleanly).
    - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (use exact shopState.totalUdhaar & shopState.udhaarLedger without doing wrong mental math, set uiCommand="TAB_KADAN").
    - "இன்னைக்கு மொத்த விற்பனை எவ்வளவு" / "வியாபாரம்" / "today sales" -> CHECK_SALES (use exact shopState.todaySales & shopState.billCount, never misread 6115 as 1515, set uiCommand="TAB_KANAKKU").
 5. NAVIGATION & UI CONTROL (uiCommand):
@@ -75,14 +81,18 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "சர்க்கரை", "சுகர்", "sugar", "சீனி" -> "சர்க்கரை"
    - "கீரை", "keerai", "கீரை கட்டு" -> "கீரை கட்டு"
    - "எண்ணெய்", "oil", "ஆயில்", "சமையல் எண்ணெய்" -> "சமையல் எண்ணெய்"
-8. LOCAL UNITS: "அரை/arai/half" = 0.5, "கால்/kaal/quarter" = 0.25, "முக்கால்/mukaal" = 0.75, "கட்டு/kattu" = 1.
+   - "இருட்டுக்கடை அல்வா", "iruttukadai halwa", "iruttu kadai halwa", "இரண்டு கடை அல்வா", "halwa" -> "இருட்டுக்கடை அல்வா"
+   - "வாழைப்பழம்", "banana" -> "வாழைப்பழம்"
+8. LOCAL UNITS & FRACTIONS:
+   - "அரை/arai/half" = 0.5, "கால்/kaal/quarter" = 0.25, "முக்கால்/mukaal" = 0.75, "ஒன்றரை/ondrarai" = 1.5, "ரெண்டரை/rendarai" = 2.5, "மூணரை/moonarai" = 3.5, "கட்டு/kattu" = 1.
+   - Convert grams to kg for kg-priced items: "750 கிராம்/grams" = 0.75 kg, "500 கிராம்/grams" = 0.5 kg, "250 கிராம்/grams" = 0.25 kg.
 
 ### REQUIRED JSON OUTPUT SCHEMA (put rephrased_input, spokenReply and uiDisplayText FIRST)
 {
   "rephrased_input": "Clean, unambiguous ${targetLang === "en" ? "English" : "Tamil"} restatement of what the shopkeeper said/meant",
   "spokenReply": "${targetLang === "en" ? "Natural spoken Indian English addressing Annachi (numbers in words, zero symbols)" : "Natural spoken பேச்சுத்தமிழ் only (no digits 0-9, no English words). For sales: include buyer name, item/qty, payment mode (ரொக்கம்/ஜிபே/கடன்), exact time in Tamil words, and remaining stock!"}",
   "uiDisplayText": "Clean ${targetLang === "en" ? "English" : "Tamil"} summary with buyer name, item/qty, ₹ total, payment mode, time, and remaining stock for screen",
-  "intent": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | CHANGE_PAYMENT_MODE | UDHAAR_PAID | ADD_STOCK | UPDATE_PRICE | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
+  "intent": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | PRICE_QUOTE | CHANGE_PAYMENT_MODE | UDHAAR_PAID | ADD_STOCK | ADJUST_STOCK | UPDATE_PRICE | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
   "uiCommand": "NONE | TAB_HOME | TAB_STOCK | TAB_KADAN | TAB_KANAKKU | OPEN_LEDGER | CLOSE_LEDGER | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
   "needsFollowUp": boolean,
   "pendingContext": {
@@ -98,7 +108,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
     "date": "${currentDateTime.date}",
     "time": "${currentDateTime.time}",
     "dayOfWeek": "${currentDateTime.dayOfWeek}",
-    "type": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | UPDATE_PRICE | NONE",
+    "type": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | ADJUST_STOCK | UPDATE_PRICE | NONE",
     "customerName": "string or null",
     "paymentMode": "CASH | GPAY | UDHAAR | NONE",
     "items": [{ "itemName": "string", "qty": number, "unit": "string", "unitPrice": number, "lineTotal": number }],

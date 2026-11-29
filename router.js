@@ -97,7 +97,7 @@ async function callGroq({ systemPrompt, userContext, apiKey, requestedModel }) {
           { role: "user", content: JSON.stringify(userContext) }
         ]
       };
-      if (model.startsWith("openai/gpt-oss")) {
+      if (model === "openai/gpt-oss-120b") {
         payload.reasoning_effort = "medium";
       }
 
@@ -144,7 +144,7 @@ async function callGemini({ systemPrompt, userContext, apiKey, requestedModel })
         responseMimeType: "application/json",
         temperature: 0.15
       };
-      if (model.includes("flash")) {
+      if (model === "gemini-3.8-flash") {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 

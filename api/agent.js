@@ -5,12 +5,12 @@ import { buildSystemPrompt } from "./parse.js";
 const KIRANA_STT_KEYTERMS = [
   "பொன்னி அரிசி", "துவரம் பருப்பு", "சர்க்கரை", "கீரை கட்டு",
   "சமையல் எண்ணெய்", "வாழைப்பழம்", "செவ்வாழை", "சீரக சம்பா",
-  "முருகன்", "செல்வம்", "சங்கர்", "குமார்", "ரமேஷ்", "ராஜா",
-  "கார்த்தி", "கடன்", "உதார்", "ரொக்கம்", "ஜிபே", "ஸ்டாக்"
+  "இருட்டுக்கடை அல்வா", "முருகன்", "செல்வம்", "சங்கர்", "குமார்",
+  "ரமேஷ்", "ராஜா", "கார்த்திக்", "கடன்", "உதார்", "ரொக்கம்", "ஜிபே", "ஸ்டாக்"
 ];
 
 const KIRANA_STT_PROMPT =
-  "Tamil and Tanglish Kirana maligai shop billing: சீரக சம்பா seeraga samba, பொன்னி அரிசி ponni arisi, துவரம் பருப்பு thuvaram paruppu, சர்க்கரை sakkarai, செவ்வாழை sevvazhai, வாழைப்பழம் vazhaipazham, மேகி maggi packet, கடன் kadan udhaar, ரொக்கம் cash, ஜிபே gpay, ஸ்டாக் ஏத்து stock add pannu, கிலோ kilo, ரூபாய் rubai, முருகன் Murugan, செல்வம் Selvam, சங்கர் Sankar Shankar, குமார் Kumar, ராஜா Raja, கார்த்தி Karthik, அருள்நிதி Arulnithi.";
+  "Tamil and Tanglish Kirana maligai shop billing: இருட்டுக்கடை அல்வா iruttukadai halwa, சீரக சம்பா seeraga samba, பொன்னி அரிசி ponni arisi, துவரம் பருப்பு thuvaram paruppu, சர்க்கரை sakkarai, செவ்வாழை sevvazhai, வாழைப்பழம் vazhaipazham, மேகி maggi packet, கடன் kadan udhaar, ரொக்கம் cash, ஜிபே gpay, ஸ்டாக் ஏத்து stock add pannu, கிலோ kilo, ரூபாய் rubai, முருகன் Murugan, செல்வம் Selvam, சங்கர் Sankar Shankar, குமார் Kumar, ராஜா Raja, கார்த்திக் Karthik, அருள்நிதி Arulnithi.";
 
 function buildAudioFileBlob(audioBase64, mimeType) {
   const cleanMime = (mimeType || "audio/webm").split(";")[0].trim() || "audio/webm";
@@ -71,7 +71,7 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
   let lastErr = "Gemini STT unavailable";
   for (const model of sttModels) {
     const genCfg = { responseMimeType: "application/json", temperature: 0.1 };
-    if (model.includes("flash")) genCfg.thinkingConfig = { thinkingBudget: 0 };
+    if (model === "gemini-3.8-flash") genCfg.thinkingConfig = { thinkingBudget: 0 };
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
