@@ -31,7 +31,8 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - If the user starts a brand-new sentence with a customer name, verb, or new quantity, DISCARD any old pendingContext and extract fresh!
    - If user says "10kg stock vandhiruku" WITHOUT naming an item, set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", qty: 10, unit: "kg", missingField: "item" }, and ask which item arrived.
 3. 3-WAY PAYMENT MODE RULE (CASH | GPAY | UDHAAR) & DYNAMIC UNLISTED ITEMS:
-   - Customer name ("முருகன்", "செல்வம்") does NOT automatically mean UDHAAR! Customers also pay Cash or GPay.
+   - Customer name ("முருகன்", "செல்வம்", "சங்கர்", "குமார்") does NOT automatically mean UDHAAR! Customers also pay Cash or GPay.
+   - NAME vs ITEM DISAMBIGUATION: NEVER confuse Tamil customer names like "சங்கர்" / "சங்கருக்கு" / "Sankar" / "சங்கர" with "சர்க்கரை" (sugar) when followed by கடன்/உதார்/வாங்கினான்/பில் or another item (e.g. "சங்கர் 2 கிலோ அரிசி கடன்" -> customerName="சங்கர்", item="பொன்னி அரிசி", NOT sugar!).
    - Determine paymentMode strictly by keywords:
      * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR".
      * Else if "ஜிபே" / "gpay" / "google pay" / "upi" / "online" / "phonepe" / "paytm" / "scan" -> intent="SALE_GPAY", dbRecord.type="SALE_GPAY", paymentMode="GPAY".

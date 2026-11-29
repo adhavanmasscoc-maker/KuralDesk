@@ -1221,7 +1221,7 @@
               <button class="replay-btn" id="replayBtn" data-i18n="listenBtn">🔊 கேட்க</button>
             </div>
           </div>
-          <div class="user-heard" id="userHeard" data-i18n="sampleHeard">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
+          <div class="user-heard" id="userHeard" data-i18n="sampleHeard" onclick="editLastHeardInKeyboard()" title="Tap to quick-edit if misheard" style="cursor:pointer;">உதாரணம்: "பொன்னி அரிசி எவ்ளோ ஸ்டாக் இருக்கு?"</div>
           <div class="ai-reply" id="aiReply" data-i18n="welcomeReply">வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?</div>
         </div>
 
@@ -2790,9 +2790,25 @@
     /**
      * Highlights quantities & grocery items inside #userHeard live as words arrive.
      */
+    let lastRawHeardText = "";
+
+    function editLastHeardInKeyboard() {
+      if (!lastRawHeardText) return;
+      const bar = document.getElementById("kbdInputBar");
+      const btn = document.getElementById("kbdToggleBtn");
+      const inp = document.getElementById("kbdInput");
+      if (bar && inp) {
+        bar.classList.add("open");
+        if (btn) btn.classList.add("active");
+        inp.value = lastRawHeardText;
+        setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 30);
+      }
+    }
+
     function renderLiveHeard(rawText) {
       const el = document.getElementById("userHeard");
       if (!el) return;
+      lastRawHeardText = String(rawText || "").trim();
       const escaped = String(rawText || "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
