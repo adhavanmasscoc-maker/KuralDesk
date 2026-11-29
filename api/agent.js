@@ -57,7 +57,7 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
 async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey }) {
   const { cleanMime } = buildAudioFileBlob(audioBase64, mimeType);
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
