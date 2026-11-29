@@ -2,14 +2,21 @@ import express from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const envPath = path.join(__dirname, ".env");
+if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
+  try { process.loadEnvFile(envPath); } catch {}
+}
+
 import parseHandler from "./api/parse.js";
 import ttsHandler from "./api/tts.js";
 import conversationHandler from "./api/conversation.js";
 import healthHandler from "./api/health.js";
 import transcribeHandler from "./api/transcribe.js";
 import agentHandler from "./api/agent.js";
+import configHandler from "./api/config.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = path.join(__dirname, "data");
 const STORE_FILE = path.join(DATA_DIR, "store.json");
@@ -33,6 +40,9 @@ app.get(["/", "/admin"], (_req, res) => {
 });
 
 app.get("/api/health", (req, res) => healthHandler(req, res));
+
+app.get("/api/config", (req, res) => configHandler(req, res));
+app.post("/api/config", (req, res) => configHandler(req, res));
 
 app.post("/api/transcribe", (req, res) => transcribeHandler(req, res));
 

@@ -1369,8 +1369,9 @@
       <div class="admin-field">
         <label>Speech Engine Architecture</label>
         <select id="cfgEngine">
-          <option value="neural">Neural Tamil TTS (Edge Neural — Calm &amp; Natural)</option>
-          <option value="browser">Local Browser SpeechSynthesis (Offline Installed Voices)</option>
+          <option value="neural">1. Neural Tamil TTS (Edge Neural — Calm &amp; Natural)</option>
+          <option value="browser">2. Local Browser SpeechSynthesis (Offline Installed Voices)</option>
+          <option value="elevenlabs">3. ElevenLabs AI Voice (eleven_v4 — Studio 3rd API, Cross-Device)</option>
         </select>
       </div>
 
@@ -1383,7 +1384,20 @@
             <option value="en-IN-NeerjaNeural">Neerja — Indian English / Tanglish Female</option>
             <option value="en-IN-PrabhatNeural">Prabhat — Indian English / Tanglish Male</option>
           </optgroup>
+          <optgroup label="ElevenLabs Studio Voices (eleven_v4 — 90+ Languages)">
+            <option value="eleven:JBFqnCBsd6RMkjVDRZzb">George (ElevenLabs — Warm Narrative Male)</option>
+            <option value="eleven:EXAVITQu4vr4xnSDxMaL">Sarah (ElevenLabs — Soft Clear Female)</option>
+            <option value="eleven:onwK4e9ZLuTAKqWW03F9">Daniel (ElevenLabs — Authoritative Male)</option>
+          </optgroup>
           <optgroup label="Installed Browser Voices" id="browserVoicesGroup"></optgroup>
+        </select>
+      </div>
+
+      <div class="admin-field">
+        <label>ElevenLabs TTS Model (When 3rd API Selected)</label>
+        <select id="cfgElevenModel">
+          <option value="eleven_v4" selected>eleven_v4 (Highest Quality Multilingual Tamil &amp; English)</option>
+          <option value="eleven_flash_v2_5">eleven_flash_v2_5 (~75ms Ultra-Low Latency)</option>
         </select>
       </div>
 
@@ -1435,18 +1449,29 @@
         </select>
       </div>
       <div class="admin-field">
-        <label>API Key Override (Optional — stays in browser storage)</label>
-        <input type="password" id="cfgApiKey" placeholder="gsk_... or AIzaSy... (leave empty for server key)" />
+        <label>Audio Speech-to-Text (STT) Engine</label>
+        <select id="cfgSttEngine">
+          <option value="auto" selected>Auto Parallel Race (Groq Whisper + Gemini + ElevenLabs Scribe v3)</option>
+          <option value="elevenlabs">3. ElevenLabs Scribe v3 (High-Accuracy Tamil &amp; Kirana Keyterms)</option>
+          <option value="groq">1. Groq Whisper Large v3</option>
+          <option value="gemini">2. Google Gemini Native Audio</option>
+        </select>
+      </div>
+      <div class="admin-field">
+        <label>API Key Override for Groq / Gemini (Optional — ElevenLabs runs securely server-side via ELEVENLABS_API_KEY)</label>
+        <input type="password" id="cfgApiKey" placeholder="gsk_... or AIzaSy... (leave empty for server keys)" />
+        <small id="adminServerKeyHint" style="display:block;margin-top:4px;color:var(--muted);font-size:0.78rem;">Checking active server keys...</small>
       </div>
       <div class="admin-field">
         <label>Custom Assistant Persona / Tone</label>
         <textarea id="cfgPersona" rows="2" placeholder="e.g., Speak like a warm Madurai shop helper, always confirm remaining stock clearly."></textarea>
       </div>
       <div class="admin-btn-row">
-        <button class="admin-btn-primary" id="saveAdminBtn">💾 Save Settings</button>
+        <button class="admin-btn-primary" id="saveAdminBtn">💾 Save Settings (All Devices)</button>
+        <button class="admin-btn-secondary" id="copySyncLinkBtn">📱 Copy Cross-Device Sync Link</button>
         <button class="admin-btn-secondary" id="resetStoreBtn" style="color:#DC2626;">🗑 Reset Store DB</button>
       </div>
-      <p id="adminSaveMsg" style="font-size:0.85rem; color:var(--emerald); display:none;">Settings saved! Open / to test live.</p>
+      <p id="adminSaveMsg" style="font-size:0.85rem; color:var(--emerald); display:none;">Settings saved and synced! Open / on any device to use.</p>
     </div>
   </div>
 
@@ -1524,16 +1549,35 @@
     const defaultVoiceConfig = {
       engine: "neural",
       voice: "ta-IN-PallaviNeural",
+      elevenModel: "eleven_v4",
+      sttEngine: "auto",
       rate: 0.90,
       pitch: 0,
       provider: localStorage.getItem("kuraldesk_provider") || "groq",
       geminiModel: "gemini-3.8-flash",
       groqModel: "openai/gpt-oss-120b",
       apiKey: "",
-      persona: ""
+      persona: "",
+      updatedAt: 0
     };
     let voiceConfig = { ...defaultVoiceConfig, ...JSON.parse(localStorage.getItem("kuraldesk_voice_cfg_v1") || "{}") };
     voiceConfig.geminiModel = sanitizeGeminiModel(voiceConfig.geminiModel);
+    // Apply cross-device ?cfg=... sync link if present (non-secret settings only)
+    try {
+      const cfgParam = new URLSearchParams(window.location.search).get("cfg");
+      if (cfgParam) {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(cfgParam))));
+        if (decoded && typeof decoded === "object") {
+          delete decoded.apiKey;
+          voiceConfig = { ...voiceConfig, ...decoded };
+          voiceConfig.geminiModel = sanitizeGeminiModel(voiceConfig.geminiModel);
+          localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
+          localStorage.setItem("kuraldesk_provider", voiceConfig.provider || "groq");
+          const cleanUrl = window.location.pathname + window.location.hash;
+          window.history.replaceState({}, "", cleanUrl);
+        }
+      }
+    } catch {}
     let activeProvider = voiceConfig.provider || "groq";
     let lastTamilReply = "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?";
     let cachedVoices = [];
@@ -2581,7 +2625,9 @@
      */
     async function fetchCachedTtsUrl(spokenText, cfg = voiceConfig, targetVoice = null) {
       const activeVoice = targetVoice || cfg.voice;
-      const cacheKey = `${activeVoice}|${cfg.rate}|${cfg.pitch}|${spokenText}`;
+      const engine = cfg.engine || "neural";
+      const elevenModel = cfg.elevenModel || "eleven_v4";
+      const cacheKey = `${engine}|${elevenModel}|${activeVoice}|${cfg.rate}|${cfg.pitch}|${currentLang}|${spokenText}`;
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       try {
         const res = await fetchWithTimeout("/api/tts", {
@@ -2589,11 +2635,15 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: spokenText,
+            engine,
             voice: activeVoice,
+            elevenVoiceId: String(activeVoice).startsWith("eleven:") ? String(activeVoice).slice(7) : undefined,
+            elevenModel,
+            lang: currentLang,
             rate: Number(cfg.rate) || 0.9,
             pitch: Number(cfg.pitch) || 0
           })
-        }, 4500);
+        }, engine === "elevenlabs" ? 7500 : 4500);
         if (!res.ok) return null;
         const blob = await res.blob();
         if (!blob || blob.size < 100) return null;
@@ -2613,9 +2663,11 @@
       const cfg = overrideCfg || voiceConfig;
       const rawSpoken = spokenOverride || displayText;
       const spokenText = currentLang === "en" ? rawSpoken : sanitizeTextForTamilTTS(rawSpoken);
-      const effectiveVoice = (currentLang === "en" && String(cfg.voice).startsWith("ta-IN-"))
-        ? "en-IN-NeerjaNeural"
-        : cfg.voice;
+      const effectiveVoice = (cfg.engine === "elevenlabs")
+        ? (String(cfg.voice).startsWith("eleven:") ? cfg.voice : "eleven:JBFqnCBsd6RMkjVDRZzb")
+        : ((currentLang === "en" && String(cfg.voice).startsWith("ta-IN-"))
+          ? "en-IN-NeerjaNeural"
+          : cfg.voice);
 
       if (!overrideCfg) {
         pushChatHistory("assistant", displayText, { spokenText, ...meta });
@@ -2678,7 +2730,9 @@
 
       // Primary: Fast first-clause /api/tts pipelining + synced typing on exact audio playback onset
       if (cfg.engine !== "browser" && !String(effectiveVoice).startsWith("browser:")) {
-        const chunks = splitSentences(spokenText);
+        const chunks = (cfg.engine === "elevenlabs" && spokenText.length <= 280)
+          ? [spokenText]
+          : splitSentences(spokenText);
         if (chunks.length) {
           const urlPromises = chunks.map(c => fetchCachedTtsUrl(c, cfg, effectiveVoice));
           let playedAny = false;
@@ -2694,9 +2748,11 @@
             await new Promise(resolve => {
               let done = false;
               const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
-              const guard = setTimeout(finish, 12000);
+              const guard = setTimeout(finish, 14000);
               currentAudio = new Audio(chunkUrl);
-              currentAudio.playbackRate = 1.0;
+              currentAudio.playbackRate = cfg.engine === "elevenlabs"
+                ? Math.min(1.35, Math.max(0.65, Number(cfg.rate) || 0.9))
+                : 1.0;
               currentAudio.onplay = () => triggerSyncedTyping(spokenText.length * 48);
               currentAudio.onended = finish;
               currentAudio.onerror = finish;
@@ -3691,6 +3747,7 @@
         ...extra,
         targetLang: currentLang,
         preferredProvider: activeProvider,
+        sttEngine: voiceConfig.sttEngine || "auto",
         geminiModel: sanitizeGeminiModel(voiceConfig.geminiModel),
         groqModel: voiceConfig.groqModel || "openai/gpt-oss-120b",
         customPersona: voiceConfig.persona || "",
@@ -4344,6 +4401,7 @@
               mimeType: recAudioMime,
               fallbackTranscript: localFallback,
               targetLang: currentLang,
+              sttEngine: voiceConfig.sttEngine || "auto",
               geminiModel: sanitizeGeminiModel(voiceConfig.geminiModel),
               groqModel: voiceConfig.groqModel || "openai/gpt-oss-120b",
               apiKeyOverride: voiceConfig.apiKey || "",
@@ -4702,10 +4760,44 @@
       };
     }
 
-    if (isAdminRoute) {
-      populateAdminVoices();
-      document.getElementById("cfgEngine").value = voiceConfig.engine;
-      document.getElementById("cfgVoice").value = voiceConfig.voice;
+    function getShareablePublicConfig(cfg = voiceConfig) {
+      return {
+        engine: cfg.engine || "neural",
+        voice: cfg.voice || "ta-IN-PallaviNeural",
+        elevenModel: cfg.elevenModel || "eleven_v4",
+        sttEngine: cfg.sttEngine || "auto",
+        rate: Number(cfg.rate) || 0.90,
+        pitch: Number(cfg.pitch) || 0,
+        provider: cfg.provider || "groq",
+        geminiModel: sanitizeGeminiModel(cfg.geminiModel),
+        groqModel: cfg.groqModel || "openai/gpt-oss-120b",
+        persona: cfg.persona || "",
+        updatedAt: Number(cfg.updatedAt) || Date.now()
+      };
+    }
+
+    function applySharedServerConfig() {
+      return fetch("/api/config")
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data && data.ok && data.config && (Number(data.config.updatedAt) || 0) > (Number(voiceConfig.updatedAt) || 0)) {
+            voiceConfig = { ...voiceConfig, ...data.config };
+            voiceConfig.geminiModel = sanitizeGeminiModel(voiceConfig.geminiModel);
+            activeProvider = voiceConfig.provider || "groq";
+            localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
+            localStorage.setItem("kuraldesk_provider", activeProvider);
+            return true;
+          }
+          return false;
+        })
+        .catch(() => false);
+    }
+
+    function syncAdminFormFromConfig() {
+      if (!isAdminRoute) return;
+      document.getElementById("cfgEngine").value = voiceConfig.engine || "neural";
+      document.getElementById("cfgVoice").value = voiceConfig.voice || "ta-IN-PallaviNeural";
+      document.getElementById("cfgElevenModel").value = voiceConfig.elevenModel || "eleven_v4";
       document.getElementById("cfgRate").value = voiceConfig.rate;
       document.getElementById("rateVal").textContent = `${Number(voiceConfig.rate).toFixed(2)}x`;
       document.getElementById("cfgPitch").value = voiceConfig.pitch;
@@ -4713,8 +4805,43 @@
       document.getElementById("cfgProvider").value = voiceConfig.provider;
       document.getElementById("cfgGeminiModel").value = sanitizeGeminiModel(voiceConfig.geminiModel);
       document.getElementById("cfgGroqModel").value = voiceConfig.groqModel || "openai/gpt-oss-120b";
+      document.getElementById("cfgSttEngine").value = voiceConfig.sttEngine || "auto";
       document.getElementById("cfgApiKey").value = voiceConfig.apiKey || "";
       document.getElementById("cfgPersona").value = voiceConfig.persona || "";
+    }
+
+    if (isAdminRoute) {
+      populateAdminVoices();
+      syncAdminFormFromConfig();
+      applySharedServerConfig().then(updated => {
+        if (updated) syncAdminFormFromConfig();
+      });
+
+      fetch("/api/health")
+        .then(r => r.ok ? r.json() : null)
+        .then(h => {
+          const hint = document.getElementById("adminServerKeyHint");
+          if (!hint || !h) return;
+          const activeList = [
+            h.hasGroqKey ? "Groq ✓" : null,
+            h.hasGeminiKey ? "Gemini ✓" : null,
+            h.hasElevenLabsKey ? "ElevenLabs ✓" : null
+          ].filter(Boolean);
+          hint.textContent = activeList.length
+            ? `Active server APIs across all devices: ${activeList.join(" • ")}`
+            : "No server keys configured yet — running in offline zero-key mode.";
+        })
+        .catch(() => {});
+
+      document.getElementById("cfgEngine").onchange = e => {
+        const eng = e.target.value;
+        const voiceSel = document.getElementById("cfgVoice");
+        if (eng === "elevenlabs" && !String(voiceSel.value).startsWith("eleven:")) {
+          voiceSel.value = "eleven:JBFqnCBsd6RMkjVDRZzb";
+        } else if (eng === "neural" && (String(voiceSel.value).startsWith("eleven:") || String(voiceSel.value).startsWith("browser:"))) {
+          voiceSel.value = "ta-IN-PallaviNeural";
+        }
+      };
 
       document.getElementById("cfgRate").oninput = e => {
         document.getElementById("rateVal").textContent = `${Number(e.target.value).toFixed(2)}x`;
@@ -4728,6 +4855,7 @@
         const previewCfg = {
           engine: document.getElementById("cfgEngine").value,
           voice: document.getElementById("cfgVoice").value,
+          elevenModel: document.getElementById("cfgElevenModel").value,
           rate: Number(document.getElementById("cfgRate").value),
           pitch: Number(document.getElementById("cfgPitch").value)
         };
@@ -4740,24 +4868,51 @@
         isSpeaking = false;
       };
 
-      document.getElementById("saveAdminBtn").onclick = () => {
-        voiceConfig = {
-          engine: document.getElementById("cfgEngine").value,
-          voice: document.getElementById("cfgVoice").value,
-          rate: Number(document.getElementById("cfgRate").value),
-          pitch: Number(document.getElementById("cfgPitch").value),
-          provider: document.getElementById("cfgProvider").value,
-          geminiModel: sanitizeGeminiModel(document.getElementById("cfgGeminiModel").value),
-          groqModel: document.getElementById("cfgGroqModel").value || "openai/gpt-oss-120b",
-          apiKey: document.getElementById("cfgApiKey").value.trim(),
-          persona: document.getElementById("cfgPersona").value.trim()
-        };
+      const collectAdminConfig = () => ({
+        engine: document.getElementById("cfgEngine").value,
+        voice: document.getElementById("cfgVoice").value,
+        elevenModel: document.getElementById("cfgElevenModel").value || "eleven_v4",
+        sttEngine: document.getElementById("cfgSttEngine").value || "auto",
+        rate: Number(document.getElementById("cfgRate").value),
+        pitch: Number(document.getElementById("cfgPitch").value),
+        provider: document.getElementById("cfgProvider").value,
+        geminiModel: sanitizeGeminiModel(document.getElementById("cfgGeminiModel").value),
+        groqModel: document.getElementById("cfgGroqModel").value || "openai/gpt-oss-120b",
+        apiKey: document.getElementById("cfgApiKey").value.trim(),
+        persona: document.getElementById("cfgPersona").value.trim(),
+        updatedAt: Date.now()
+      });
+
+      document.getElementById("saveAdminBtn").onclick = async () => {
+        voiceConfig = collectAdminConfig();
         activeProvider = voiceConfig.provider;
         localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
         localStorage.setItem("kuraldesk_provider", activeProvider);
+        try {
+          await fetch("/api/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ config: getShareablePublicConfig(voiceConfig) })
+          });
+        } catch {}
         const msg = document.getElementById("adminSaveMsg");
         msg.style.display = "block";
-        setTimeout(() => { msg.style.display = "none"; }, 2500);
+        setTimeout(() => { msg.style.display = "none"; }, 2800);
+      };
+
+      document.getElementById("copySyncLinkBtn").onclick = async () => {
+        voiceConfig = collectAdminConfig();
+        activeProvider = voiceConfig.provider;
+        localStorage.setItem("kuraldesk_voice_cfg_v1", JSON.stringify(voiceConfig));
+        const pub = getShareablePublicConfig(voiceConfig);
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pub))));
+        const syncUrl = `${window.location.origin}/?cfg=${encodeURIComponent(encoded)}`;
+        try {
+          await navigator.clipboard.writeText(syncUrl);
+          alert("Cross-device sync link copied! Open it on any phone or tablet to lock in these exact settings.");
+        } catch {
+          prompt("Copy this link and open on any device to apply these settings:", syncUrl);
+        }
       };
 
       document.getElementById("resetStoreBtn").onclick = () => {
@@ -4774,13 +4929,14 @@
       renderLedger();
       renderConversations();
       updateSyncStatusUI(true);
+      applySharedServerConfig();
 
       // Check server key & audio STT availability on boot
       fetch("/api/health")
         .then(r => r.ok ? r.json() : null)
         .then(h => {
           serverHasGroq = Boolean(h && h.hasGroqKey);
-          serverHasAudioSTT = Boolean(h && (h.hasAudioSTT || h.hasGroqKey || h.hasGeminiKey));
+          serverHasAudioSTT = Boolean(h && (h.hasAudioSTT || h.hasGroqKey || h.hasGeminiKey || h.hasElevenLabsKey));
           const hasAnyKey = (h && h.hasServerKey) || Boolean(voiceConfig.apiKey);
           if (h && !hasAnyKey) {
             document.getElementById("statusBadge").textContent = currentLang === "en"

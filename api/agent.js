@@ -1,5 +1,13 @@
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { routeAIRequest, DEFAULT_PROVIDER, sanitizeGeminiModel } from "../router.js";
 import { buildSystemPrompt } from "./parse.js";
+
+const KIRANA_STT_KEYTERMS = [
+  "பொன்னி அரிசி", "துவரம் பருப்பு", "சர்க்கரை", "கீரை கட்டு",
+  "சமையல் எண்ணெய்", "வாழைப்பழம்", "செவ்வாழை", "சீரக சம்பா",
+  "முருகன்", "செல்வம்", "சங்கர்", "குமார்", "ரமேஷ்", "ராஜா",
+  "கார்த்தி", "கடன்", "உதார்", "ரொக்கம்", "ஜிபே", "ஸ்டாக்"
+];
 
 const KIRANA_STT_PROMPT =
   "Tamil and Tanglish Kirana maligai shop billing: சீரக சம்பா seeraga samba, பொன்னி அரிசி ponni arisi, துவரம் பருப்பு thuvaram paruppu, சர்க்கரை sakkarai, செவ்வாழை sevvazhai, வாழைப்பழம் vazhaipazham, மேகி maggi packet, கடன் kadan udhaar, ரொக்கம் cash, ஜிபே gpay, ஸ்டாக் ஏத்து stock add pannu, கிலோ kilo, ரூபாய் rubai, முருகன் Murugan, செல்வம் Selvam, சங்கர் Sankar Shankar, குமார் Kumar, ராஜா Raja, கார்த்தி Karthik, அருள்நிதி Arulnithi.";
@@ -95,9 +103,28 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
   throw new Error(lastErr);
 }
 
-function pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscript, targetLang }) {
+async function transcribeWithElevenLabsScribe({ audioBase64, mimeType, targetLang }) {
+  if (!process.env.ELEVENLABS_API_KEY) throw new Error("ELEVENLABS_KEY_NOT_SET");
+  const { blob, cleanMime, filename } = buildAudioFileBlob(audioBase64, mimeType);
+  const file = typeof File !== "undefined" ? new File([blob], filename, { type: cleanMime }) : blob;
+  const client = new ElevenLabsClient();
+  const result = await Promise.race([
+    client.speechToText.convert({
+      file,
+      modelId: "scribe_v3",
+      languageCode: targetLang === "en" ? "eng" : "tam",
+      keyterms: KIRANA_STT_KEYTERMS,
+      noVerbatim: true
+    }),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("ElevenLabs Scribe timeout")), 8500))
+  ]);
+  return (result?.text || "").toString().trim();
+}
+
+function pickBestTranscript({ sarvamText, groqText, geminiText, elevenText, fallbackTranscript, targetLang, preferredStt = "auto" }) {
   const candidates = [
     { source: "browser", text: fallbackTranscript },
+    { source: "elevenlabs", text: elevenText },
     { source: "sarvam", text: sarvamText },
     { source: "gemini", text: geminiText },
     { source: "groq", text: groqText }
@@ -114,7 +141,9 @@ function pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscri
     if (t.length >= 4 && t.length <= 240) s += 12;
     if (/(.)\1{5,}/.test(t)) s -= 45; // penalize Whisper repetition loops
     if (/(குமால|புடா|சப்ஸ்கிரைப்|subscribe|thank you for watching|amara\.org|[^\u0000-\u007F\u0B80-\u0BFF\s])/i.test(t)) s -= 60; // penalize Whisper hallucinations & non-Tamil/Latin script artifacts
+    if (preferredStt && preferredStt !== "auto" && c.source === preferredStt) s += 22;
     if (c.source === "browser") s += 18;
+    if (c.source === "elevenlabs") s += 17;
     if (c.source === "sarvam") s += 16;
     if (c.source === "gemini") s += 14;
     if (c.source === "groq") s += 6;
@@ -147,18 +176,21 @@ export default async function handler(req, res) {
   const override = (body.apiKeyOverride || "").toString().trim();
   const requestedGeminiModel = (body.geminiModel || body.model || "").toString().trim();
   const requestedGroqModel = (body.groqModel || "").toString().trim();
+  const preferredStt = (body.sttEngine || "auto").toString().trim();
 
-  const sarvamKey = (body.sarvamApiKey || (!override.startsWith("gsk_") && !override.startsWith("AIza") ? override : "") || process.env.SARVAM_API_KEY || "").toString().trim();
+  const sarvamKey = (body.sarvamApiKey || (!override.startsWith("gsk_") && !override.startsWith("AIza") && !override.startsWith("sk_") ? override : "") || process.env.SARVAM_API_KEY || "").toString().trim();
   const groqKey = (override.startsWith("gsk_") ? override : "") || process.env.GROQ_API_KEY || "";
   const geminiKey = (override.startsWith("AIza") ? override : "") || process.env.GEMINI_API_KEY || "";
+  const hasElevenKey = Boolean(process.env.ELEVENLABS_API_KEY);
 
-  if (!sarvamKey && !groqKey && !geminiKey) {
+  if (!sarvamKey && !groqKey && !geminiKey && !hasElevenKey) {
     return res.status(200).json({ ok: false, reason: "KEY_NOT_SET", fallbackTranscript });
   }
 
   let sarvamText = "";
   let groqText = "";
   let geminiText = "";
+  let elevenText = "";
   const sttErrors = [];
 
   if (audioBase64) {
@@ -174,6 +206,13 @@ export default async function handler(req, res) {
       }
     };
 
+    if (hasElevenKey) {
+      tasks.push(
+        transcribeWithElevenLabsScribe({ audioBase64, mimeType, targetLang })
+          .then(t => { elevenText = t; markFast(t); })
+          .catch(err => { sttErrors.push(`elevenlabs:${err.message}`); console.warn("ElevenLabs Scribe failed:", err.message); })
+      );
+    }
     if (sarvamKey) {
       tasks.push(
         transcribeWithSarvam({ audioBase64, mimeType, targetLang, apiKey: sarvamKey })
@@ -198,16 +237,16 @@ export default async function handler(req, res) {
 
     const allDone = Promise.allSettled(tasks);
     if (tasks.length) {
-      // Wait for first valid STT transcript, then allow just 350ms grace for competing STT models (max 8.8s total)
+      const graceMs = preferredStt === "elevenlabs" ? 1200 : 350;
       await Promise.race([
-        fastWinnerSignal.then(() => Promise.race([allDone, new Promise(r => setTimeout(r, 350))])),
+        fastWinnerSignal.then(() => Promise.race([allDone, new Promise(r => setTimeout(r, graceMs))])),
         allDone,
         new Promise(r => setTimeout(r, 8800))
       ]);
     }
   }
 
-  const best = pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscript, targetLang });
+  const best = pickBestTranscript({ sarvamText, groqText, geminiText, elevenText, fallbackTranscript, targetLang, preferredStt });
   const finalTranscript = best.text;
 
   if (body.previewOnly) {
