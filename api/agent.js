@@ -2,7 +2,7 @@ import { routeAIRequest, DEFAULT_PROVIDER } from "../router.js";
 import { buildSystemPrompt } from "./parse.js";
 
 const KIRANA_STT_PROMPT =
-  "Kirana maligai shop Tamil and Tanglish billing: பொன்னி அரிசி ponni arisi, துவரம் பருப்பு thuvaram paruppu, சர்க்கரை sakkarai, செவ்வாழை sevvazhai, மேகி maggi packet, கடன் kadan udhaar, ரொக்கம் cash, ஜிபே gpay, அரை கிலோ arai kilo, கால் கிலோ kaal kilo, இருநூறு ரூபாய் 200 rubai, முருகன் Murugan, செல்வம் Selvam, அருள்நிதி Arulnithi.";
+  "Tamil and Tanglish Kirana maligai shop billing: சீரக சம்பா seeraga samba, பொன்னி அரிசி ponni arisi, துவரம் பருப்பு thuvaram paruppu, சர்க்கரை sakkarai, செவ்வாழை sevvazhai, மேகி maggi packet, கடன் kadan udhaar, ரொக்கம் cash, ஜிபே gpay, ஸ்டாக் ஏத்து stock add pannu, கிலோ kilo, ரூபாய் rubai, அரை கிலோ arai kilo, கால் கிலோ kaal kilo, இருநூறு ரூபாய் 200 rubai, முருகன் Murugan, செல்வம் Selvam, அருள்நிதி Arulnithi.";
 
 function buildAudioFileBlob(audioBase64, mimeType) {
   const cleanMime = (mimeType || "audio/webm").split(";")[0].trim() || "audio/webm";
@@ -72,8 +72,7 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
         }],
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.1,
-          thinkingConfig: { thinkingBudget: 0 }
+          temperature: 0.1
         }
       })
     }

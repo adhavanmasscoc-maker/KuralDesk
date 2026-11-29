@@ -5,7 +5,7 @@
  */
 (function (root) {
   const STATIC_INITIAL_DB = {
-    version: "v3.1",
+    version: "v3.2",
     inventory: {
       ponni_rice: { name: "பொன்னி அரிசி", qty: 50, baselineQty: 50, unit: "கிலோ", price: 50 },
       toor_dal:   { name: "துவரம் பருப்பு", qty: 12, baselineQty: 12, unit: "கிலோ", price: 140 },

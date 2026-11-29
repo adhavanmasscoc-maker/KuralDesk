@@ -1136,7 +1136,6 @@
           <div>
             <div class="brand-title-row">
               <h1>KuralDesk AI</h1>
-              <a href="/admin" class="key-status" id="keyBadge" title="Server / Admin Key Status">Key Not Set</a>
             </div>
             <span class="brand-sub" data-i18n="brandSub">அண்ணாச்சி கடை உதவியாளர்</span>
           </div>
@@ -1386,7 +1385,7 @@
      * Initial Kirana Store Ledger State (loaded from staticStore.js + persisted in localStorage).
      */
     const defaultState = window.STATIC_INITIAL_DB || {
-      version: "v3.1",
+      version: "v3.2",
       inventory: {
         ponni_rice: { name: "பொன்னி அரிசி", qty: 50, baselineQty: 50, unit: "கிலோ", price: 50 },
         toor_dal:   { name: "துவரம் பருப்பு", qty: 12, baselineQty: 12, unit: "கிலோ", price: 140 },
@@ -1435,11 +1434,12 @@
     let state = (typeof window.initLocalDB === "function" ? window.initLocalDB("kuraldesk_db_v2") : null)
       || JSON.parse(localStorage.getItem("kuraldesk_db_v2") || "null")
       || structuredClone(defaultState);
-    if (!state.version) state.version = defaultState.version || "v3.1";
+    if (!state.version) state.version = defaultState.version || "v3.2";
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
     Object.values(state.inventory || {}).forEach(it => {
       if (!it.baselineQty || it.baselineQty <= 0) it.baselineQty = Math.max(Number(it.qty) || 0, 1);
       delete it.maxCap;
+      delete it.low;
     });
     const defaultVoiceConfig = {
       engine: "neural",
@@ -2954,7 +2954,7 @@
       if (/வியாபாரம்|மொத்த|total|sales|summary|vyabaram|kanakku enna/i.test(lower)) {
         pendingContext = null;
         const totalUdhaar = Object.values(state.udhaar).reduce((a, b) => a + b, 0);
-        const lowItems = Object.values(state.inventory).filter(i => i.qty <= i.low).map(i => i.name);
+        const lowItems = Object.values(state.inventory).filter(i => getStockPct(i) < 5).map(i => i.name);
         const lowAlert = lowItems.length ? ` ${lowItems.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
         switchTab("kanakku");
         speakTamil(`இன்னைக்கு மொத்தம் ₹${state.todaySales} வியாபாரம் அண்ணாச்சி. மொத்த கடன் பாக்கி ₹${totalUdhaar}.${lowAlert}`);
@@ -4212,17 +4212,12 @@
       renderConversations();
 
       // Check server key & audio STT availability on boot
-      const keyBadge = document.getElementById("keyBadge");
       fetch("/api/health")
         .then(r => r.ok ? r.json() : null)
         .then(h => {
           serverHasGroq = Boolean(h && h.hasGroqKey);
           serverHasAudioSTT = Boolean(h && (h.hasAudioSTT || h.hasGroqKey || h.hasGeminiKey));
           const hasAnyKey = (h && h.hasServerKey) || Boolean(voiceConfig.apiKey);
-          if (keyBadge) {
-            keyBadge.textContent = hasAnyKey ? "🟢 AI Live" : "Key Not Set";
-            keyBadge.classList.toggle("connected", hasAnyKey);
-          }
           if (h && !hasAnyKey) {
             document.getElementById("statusBadge").textContent = currentLang === "en"
               ? "Key Not Set • Offline English"
