@@ -1,6 +1,6 @@
 /**
  * Vercel Serverless Function / Express Handler: /api/transcribe
- * Silent MediaRecorder speech-to-text via Groq whisper-large-v3-turbo (eliminates Android Web Speech mic beeps).
+ * Silent MediaRecorder speech-to-text via Groq whisper-large-v3 (eliminates Android Web Speech mic beeps).
  */
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
 
     const form = new FormData();
     form.append("file", new Blob([buffer], { type: mimeType }), `voice.${ext}`);
-    form.append("model", "whisper-large-v3-turbo");
+    form.append("model", "whisper-large-v3");
     form.append("language", targetLang);
     form.append(
       "prompt",

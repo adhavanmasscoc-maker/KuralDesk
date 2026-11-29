@@ -1,14 +1,67 @@
 /**
  * KuralDesk AI — Multi-Provider LLM Router (Groq Default + Switchable Gemini)
  *
- * Default provider: "groq" (openai/gpt-oss-120b with reasoning_effort: "medium")
- * Switchable at runtime via voice ("switch to gemini" / "switch to groq") or /admin studio.
+ * Current Advanced Models:
+ * - Groq: openai/gpt-oss-120b (reasoning_effort: "medium"), qwen/qwen3.8-27b, openai/gpt-oss-20b
+ * - Gemini: gemini-4-hydrogen, gemini-3.8-flash (with gemini-3.6-flash, gemini-3.5-flash-lite fallback)
+ * - Zero-Key Local Fallback: tryLocalFastPath() in index.html
  */
 
 export const DEFAULT_PROVIDER = "groq";
 
-const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash"];
+export const ALLOWED_GEMINI_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite"
+];
+
+export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+
+export const ALLOWED_GROQ_MODELS = [
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b"
+];
+
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+
+/**
+ * Sanitizes and normalizes any requested Gemini model ID.
+ * Automatically catches and upgrades deprecated models (e.g., gemini-2.5-*, gemini-2.0-*, gemini-1.5-*)
+ * to current advanced models (gemini-3.8-flash or gemini-4-hydrogen).
+ */
+export function sanitizeGeminiModel(model) {
+  if (!model || typeof model !== "string") return DEFAULT_GEMINI_MODEL;
+  const clean = model.trim().toLowerCase();
+
+  // Explicitly upgrade legacy / deprecated models
+  if (clean.includes("2.5-pro") || clean.includes("4-carbon")) {
+    return "gemini-4-hydrogen";
+  }
+  if (
+    clean.startsWith("gemini-2.") ||
+    clean.startsWith("gemini-1.") ||
+    (clean.includes("flash-lite") && !clean.includes("3.5"))
+  ) {
+    return "gemini-3.8-flash";
+  }
+
+  if (ALLOWED_GEMINI_MODELS.includes(clean)) {
+    return clean;
+  }
+  return DEFAULT_GEMINI_MODEL;
+}
+
+/**
+ * Sanitizes and normalizes any requested Groq model ID.
+ */
+export function sanitizeGroqModel(model) {
+  if (!model || typeof model !== "string") return DEFAULT_GROQ_MODEL;
+  const clean = model.trim();
+  if (ALLOWED_GROQ_MODELS.includes(clean)) return clean;
+  return DEFAULT_GROQ_MODEL;
+}
 
 function scoreParsedResponse(res, preferredProvider) {
   if (!res || !res.parsed) return -1;
@@ -25,11 +78,14 @@ function scoreParsedResponse(res, preferredProvider) {
   return score;
 }
 
-async function callGroq({ systemPrompt, userContext, apiKey }) {
+async function callGroq({ systemPrompt, userContext, apiKey, requestedModel }) {
   if (!apiKey) throw new Error("GROQ_KEY_NOT_SET");
 
+  const primaryModel = requestedModel ? sanitizeGroqModel(requestedModel) : DEFAULT_GROQ_MODEL;
+  const modelsToTry = [primaryModel, ...ALLOWED_GROQ_MODELS.filter(m => m !== primaryModel)];
+
   const errors = [];
-  for (const model of GROQ_MODELS) {
+  for (const model of modelsToTry) {
     try {
       const payload = {
         model,
@@ -75,17 +131,20 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
   throw new Error(`GROQ_FAILED: ${errors.join(", ")}`);
 }
 
-async function callGemini({ systemPrompt, userContext, apiKey }) {
+async function callGemini({ systemPrompt, userContext, apiKey, requestedModel }) {
   if (!apiKey) throw new Error("GEMINI_KEY_NOT_SET");
 
+  const primaryModel = requestedModel ? sanitizeGeminiModel(requestedModel) : DEFAULT_GEMINI_MODEL;
+  const modelsToTry = [primaryModel, ...ALLOWED_GEMINI_MODELS.filter(m => m !== primaryModel)];
+
   const errors = [];
-  for (const model of GEMINI_MODELS) {
+  for (const model of modelsToTry) {
     try {
       const genConfig = {
         responseMimeType: "application/json",
         temperature: 0.15
       };
-      if (model === "gemini-3.8-flash") {
+      if (model.includes("flash")) {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
@@ -129,7 +188,9 @@ export async function routeAIRequest({
   systemPrompt,
   userContext,
   preferredProvider = DEFAULT_PROVIDER,
-  apiKeyOverride = ""
+  apiKeyOverride = "",
+  requestedGeminiModel = "",
+  requestedGroqModel = ""
 }) {
   const override = (apiKeyOverride || "").trim();
   const groqKey = (override.startsWith("gsk_") ? override : "") || process.env.GROQ_API_KEY || "";
@@ -139,6 +200,8 @@ export async function routeAIRequest({
     return { ok: false, reason: "KEY_NOT_SET" };
   }
 
+  const sanitizedGemini = sanitizeGeminiModel(requestedGeminiModel || userContext?.geminiModel);
+  const sanitizedGroq = sanitizeGroqModel(requestedGroqModel || userContext?.groqModel);
   const errors = [];
 
   // When both Groq and Gemini keys are available, run BOTH in parallel, wait briefly for a second candidate if one finishes fast, and pick highest score
@@ -149,8 +212,8 @@ export async function routeAIRequest({
         .then(v => { candidates.push(v); return v; })
         .catch(err => { errors.push({ provider: providerName, error: err?.message }); return null; });
 
-    const pGroq = runAndCollect("groq", () => callGroq({ systemPrompt, userContext, apiKey: groqKey }));
-    const pGemini = runAndCollect("gemini", () => callGemini({ systemPrompt, userContext, apiKey: geminiKey }));
+    const pGroq = runAndCollect("groq", () => callGroq({ systemPrompt, userContext, apiKey: groqKey, requestedModel: sanitizedGroq }));
+    const pGemini = runAndCollect("gemini", () => callGemini({ systemPrompt, userContext, apiKey: geminiKey, requestedModel: sanitizedGemini }));
     const bothDone = Promise.allSettled([pGroq, pGemini]);
 
     const firstDone = await Promise.race([pGroq, pGemini]);
@@ -172,11 +235,11 @@ export async function routeAIRequest({
   for (const provider of order) {
     try {
       if (provider === "groq" && groqKey) {
-        const result = await callGroq({ systemPrompt, userContext, apiKey: groqKey });
+        const result = await callGroq({ systemPrompt, userContext, apiKey: groqKey, requestedModel: sanitizedGroq });
         return { ok: true, ...result };
       }
       if (provider === "gemini" && geminiKey) {
-        const result = await callGemini({ systemPrompt, userContext, apiKey: geminiKey });
+        const result = await callGemini({ systemPrompt, userContext, apiKey: geminiKey, requestedModel: sanitizedGemini });
         return { ok: true, ...result };
       }
     } catch (err) {

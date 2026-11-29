@@ -1,4 +1,4 @@
-import { routeAIRequest, DEFAULT_PROVIDER } from "../router.js";
+import { routeAIRequest, DEFAULT_PROVIDER, sanitizeGeminiModel } from "../router.js";
 import { buildSystemPrompt } from "./parse.js";
 
 const KIRANA_STT_PROMPT =
@@ -56,13 +56,14 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
   return (data.text || "").toString().trim();
 }
 
-async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey }) {
+async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey, requestedModel }) {
   const { cleanMime } = buildAudioFileBlob(audioBase64, mimeType);
-  const sttModels = ["gemini-3.8-flash", "gemini-4-hydrogen"];
+  const primaryModel = requestedModel ? sanitizeGeminiModel(requestedModel) : "gemini-3.8-flash";
+  const sttModels = [primaryModel, "gemini-4-hydrogen", "gemini-3.6-flash"].filter((m, i, arr) => arr.indexOf(m) === i);
   let lastErr = "Gemini STT unavailable";
   for (const model of sttModels) {
     const genCfg = { responseMimeType: "application/json", temperature: 0.1 };
-    if (model === "gemini-3.8-flash") genCfg.thinkingConfig = { thinkingBudget: 0 };
+    if (model.includes("flash")) genCfg.thinkingConfig = { thinkingBudget: 0 };
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -144,6 +145,8 @@ export default async function handler(req, res) {
   const preferredProvider = body.preferredProvider || DEFAULT_PROVIDER;
   const customPersona = (body.customPersona || "").toString().trim();
   const override = (body.apiKeyOverride || "").toString().trim();
+  const requestedGeminiModel = (body.geminiModel || body.model || "").toString().trim();
+  const requestedGroqModel = (body.groqModel || "").toString().trim();
 
   const sarvamKey = (body.sarvamApiKey || (!override.startsWith("gsk_") && !override.startsWith("AIza") ? override : "") || process.env.SARVAM_API_KEY || "").toString().trim();
   const groqKey = (override.startsWith("gsk_") ? override : "") || process.env.GROQ_API_KEY || "";
@@ -187,7 +190,7 @@ export default async function handler(req, res) {
     }
     if (geminiKey) {
       tasks.push(
-        transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey: geminiKey })
+        transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey: geminiKey, requestedModel: requestedGeminiModel })
           .then(t => { geminiText = t; markFast(t); })
           .catch(err => { sttErrors.push(`gemini:${err.message}`); console.warn("Gemini audio STT failed:", err.message); })
       );
@@ -239,6 +242,8 @@ export default async function handler(req, res) {
     systemPrompt,
     preferredProvider,
     apiKeyOverride: override,
+    requestedGeminiModel,
+    requestedGroqModel,
     userContext: {
       transactionId: txnId,
       currentDateTime,

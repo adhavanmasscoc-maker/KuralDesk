@@ -1413,8 +1413,25 @@
       <div class="admin-field">
         <label>Primary LLM Provider</label>
         <select id="cfgProvider">
-          <option value="groq">Groq Cloud (gpt-oss-120b Medium Reasoning)</option>
+          <option value="groq">Groq Cloud (openai/gpt-oss-120b Medium Reasoning)</option>
           <option value="gemini">Google Gemini (gemini-4-hydrogen / gemini-3.8-flash)</option>
+        </select>
+      </div>
+      <div class="admin-field">
+        <label>Google Gemini Model</label>
+        <select id="cfgGeminiModel">
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen (High Accuracy &amp; Advanced Multimodal Reasoning)</option>
+          <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Ultra-Fast Free Tier Flagship — Recommended)</option>
+          <option value="gemini-3.6-flash">gemini-3.6-flash (Fast Secondary Fallback)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra-Lightweight Free Tier)</option>
+        </select>
+      </div>
+      <div class="admin-field">
+        <label>Groq Model</label>
+        <select id="cfgGroqModel">
+          <option value="openai/gpt-oss-120b" selected>openai/gpt-oss-120b (Medium Reasoning — Recommended)</option>
+          <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Fast Multilingual Reasoning)</option>
+          <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (Ultra-Fast Lightweight)</option>
         </select>
       </div>
       <div class="admin-field">
@@ -1495,16 +1512,28 @@
       delete it.maxCap;
       delete it.low;
     });
+    function sanitizeGeminiModel(m) {
+      if (!m || typeof m !== "string") return "gemini-3.8-flash";
+      const s = m.trim().toLowerCase();
+      if (s.includes("2.5-pro") || s.includes("4-carbon")) return "gemini-4-hydrogen";
+      if (s.startsWith("gemini-2.") || s.startsWith("gemini-1.") || (s.includes("flash-lite") && !s.includes("3.5"))) return "gemini-3.8-flash";
+      const allowed = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+      return allowed.includes(s) ? s : "gemini-3.8-flash";
+    }
+
     const defaultVoiceConfig = {
       engine: "neural",
       voice: "ta-IN-PallaviNeural",
       rate: 0.90,
       pitch: 0,
       provider: localStorage.getItem("kuraldesk_provider") || "groq",
+      geminiModel: "gemini-3.8-flash",
+      groqModel: "openai/gpt-oss-120b",
       apiKey: "",
       persona: ""
     };
     let voiceConfig = { ...defaultVoiceConfig, ...JSON.parse(localStorage.getItem("kuraldesk_voice_cfg_v1") || "{}") };
+    voiceConfig.geminiModel = sanitizeGeminiModel(voiceConfig.geminiModel);
     let activeProvider = voiceConfig.provider || "groq";
     let lastTamilReply = "வணக்கம் அண்ணாச்சி! என்ன கணக்கு எழுதணும், இல்ல ஸ்டாக் பாக்கணுமா?";
     let cachedVoices = [];
@@ -3662,6 +3691,8 @@
         ...extra,
         targetLang: currentLang,
         preferredProvider: activeProvider,
+        geminiModel: sanitizeGeminiModel(voiceConfig.geminiModel),
+        groqModel: voiceConfig.groqModel || "openai/gpt-oss-120b",
         customPersona: voiceConfig.persona || "",
         apiKeyOverride: voiceConfig.apiKey || "",
         pendingContext,
@@ -4313,6 +4344,8 @@
               mimeType: recAudioMime,
               fallbackTranscript: localFallback,
               targetLang: currentLang,
+              geminiModel: sanitizeGeminiModel(voiceConfig.geminiModel),
+              groqModel: voiceConfig.groqModel || "openai/gpt-oss-120b",
               apiKeyOverride: voiceConfig.apiKey || "",
               previewOnly: true
             })
@@ -4678,6 +4711,8 @@
       document.getElementById("cfgPitch").value = voiceConfig.pitch;
       document.getElementById("pitchVal").textContent = `${voiceConfig.pitch} Hz`;
       document.getElementById("cfgProvider").value = voiceConfig.provider;
+      document.getElementById("cfgGeminiModel").value = sanitizeGeminiModel(voiceConfig.geminiModel);
+      document.getElementById("cfgGroqModel").value = voiceConfig.groqModel || "openai/gpt-oss-120b";
       document.getElementById("cfgApiKey").value = voiceConfig.apiKey || "";
       document.getElementById("cfgPersona").value = voiceConfig.persona || "";
 
@@ -4712,6 +4747,8 @@
           rate: Number(document.getElementById("cfgRate").value),
           pitch: Number(document.getElementById("cfgPitch").value),
           provider: document.getElementById("cfgProvider").value,
+          geminiModel: sanitizeGeminiModel(document.getElementById("cfgGeminiModel").value),
+          groqModel: document.getElementById("cfgGroqModel").value || "openai/gpt-oss-120b",
           apiKey: document.getElementById("cfgApiKey").value.trim(),
           persona: document.getElementById("cfgPersona").value.trim()
         };

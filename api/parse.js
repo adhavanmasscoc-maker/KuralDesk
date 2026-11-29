@@ -156,6 +156,8 @@ export default async function handler(req, res) {
   const targetLang = body.targetLang === "en" ? "en" : "ta";
   const customPersona = (body.customPersona || "").toString().trim();
   const apiKeyOverride = (body.apiKeyOverride || "").toString().trim();
+  const requestedGeminiModel = (body.geminiModel || body.model || "").toString().trim();
+  const requestedGroqModel = (body.groqModel || "").toString().trim();
   const txnId = `TXN-${currentDateTime.timestampMs || Date.now()}`;
 
   const systemPrompt = buildSystemPrompt({ targetLang, customPersona, currentDateTime, txnId, transcript });
@@ -164,6 +166,8 @@ export default async function handler(req, res) {
     systemPrompt,
     preferredProvider,
     apiKeyOverride,
+    requestedGeminiModel,
+    requestedGroqModel,
     userContext: {
       transactionId: txnId,
       currentDateTime,
