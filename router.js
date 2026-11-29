@@ -51,6 +51,7 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
+        signal: AbortSignal.timeout(7000),
         body: JSON.stringify(payload)
       });
 
@@ -90,6 +91,7 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(7000),
           body: JSON.stringify({
             contents: [{ parts: [{ text: `${systemPrompt}\n\nINPUT_JSON:\n${JSON.stringify(userContext)}` }] }],
             generationConfig: genConfig
@@ -136,17 +138,24 @@ export async function routeAIRequest({
 
   const errors = [];
 
-  // When both Groq and Gemini keys are available, run BOTH in parallel and finalize with the highest-scoring response
+  // When both Groq and Gemini keys are available, run BOTH in parallel, wait briefly for a second candidate if one finishes fast, and pick highest score
   if (groqKey && geminiKey) {
-    const [groqSettled, geminiSettled] = await Promise.allSettled([
-      callGroq({ systemPrompt, userContext, apiKey: groqKey }),
-      callGemini({ systemPrompt, userContext, apiKey: geminiKey })
-    ]);
     const candidates = [];
-    if (groqSettled.status === "fulfilled") candidates.push(groqSettled.value);
-    else errors.push({ provider: "groq", error: groqSettled.reason?.message });
-    if (geminiSettled.status === "fulfilled") candidates.push(geminiSettled.value);
-    else errors.push({ provider: "gemini", error: geminiSettled.reason?.message });
+    const runAndCollect = (providerName, fn) =>
+      fn()
+        .then(v => { candidates.push(v); return v; })
+        .catch(err => { errors.push({ provider: providerName, error: err?.message }); return null; });
+
+    const pGroq = runAndCollect("groq", () => callGroq({ systemPrompt, userContext, apiKey: groqKey }));
+    const pGemini = runAndCollect("gemini", () => callGemini({ systemPrompt, userContext, apiKey: geminiKey }));
+    const bothDone = Promise.allSettled([pGroq, pGemini]);
+
+    const firstDone = await Promise.race([pGroq, pGemini]);
+    if (firstDone && scoreParsedResponse(firstDone, preferredProvider) >= 85) {
+      await Promise.race([bothDone, new Promise(r => setTimeout(r, 1200))]);
+    } else {
+      await bothDone;
+    }
 
     if (candidates.length) {
       candidates.sort((a, b) => scoreParsedResponse(b, preferredProvider) - scoreParsedResponse(a, preferredProvider));
