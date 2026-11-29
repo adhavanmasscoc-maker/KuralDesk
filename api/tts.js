@@ -28,19 +28,26 @@ export default async function handler(req, res) {
 
   try {
     const tts = new MsEdgeTTS();
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await Promise.race([
+      tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("Edge TTS metadata timeout")), 3000))
+    ]);
 
     const { audioStream } = tts.toStream(text, {
       rate: ratePct,
       pitch: pitchHz
     });
 
-    const chunks = [];
-    for await (const chunk of audioStream) {
-      chunks.push(chunk);
-    }
-
-    const audioBuffer = Buffer.concat(chunks);
+    const audioBuffer = await Promise.race([
+      (async () => {
+        const chunks = [];
+        for await (const chunk of audioStream) {
+          chunks.push(chunk);
+        }
+        return Buffer.concat(chunks);
+      })(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("Edge TTS stream timeout")), 3500))
+    ]);
     if (!audioBuffer.length) throw new Error("Empty audio buffer from Edge TTS");
 
     res.setHeader("Content-Type", "audio/mpeg");
@@ -52,7 +59,8 @@ export default async function handler(req, res) {
       const truncated = text.slice(0, 200);
       const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${tl}&client=tw-ob&q=${encodeURIComponent(truncated)}`;
       const response = await fetch(ttsUrl, {
-        headers: { "User-Agent": "Mozilla/5.0" }
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) throw new Error("Fallback TTS failed");
       const arr = await response.arrayBuffer();

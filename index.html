@@ -2535,6 +2535,16 @@
       return chunks.length ? chunks : [cleaned];
     }
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     /**
      * Fetches and caches neural Tamil/Indian-English MP3 audio from /api/tts.
      * @param {string} spokenText - Prepared spoken string.
@@ -2545,7 +2555,7 @@
       const cacheKey = `${activeVoice}|${cfg.rate}|${cfg.pitch}|${spokenText}`;
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       try {
-        const res = await fetch("/api/tts", {
+        const res = await fetchWithTimeout("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2554,7 +2564,7 @@
             rate: Number(cfg.rate) || 0.9,
             pitch: Number(cfg.pitch) || 0
           })
-        });
+        }, 4500);
         if (!res.ok) return null;
         const blob = await res.blob();
         if (!blob || blob.size < 100) return null;
@@ -2620,9 +2630,6 @@
           replyEl.textContent = displayText;
           replyEl.classList.remove("typing");
         }
-        if (!speaking && !overrideCfg && (pendingContext !== null || (alwaysLive && liveSessionActive))) {
-          autoMicTimer = setTimeout(() => startMicSafe(), 300);
-        }
       };
 
       setSpeakingState(true);
@@ -2656,12 +2663,15 @@
             }
             playedAny = true;
             await new Promise(resolve => {
+              let done = false;
+              const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
+              const guard = setTimeout(finish, 12000);
               currentAudio = new Audio(chunkUrl);
               currentAudio.playbackRate = 1.0;
               currentAudio.onplay = () => triggerSyncedTyping(spokenText.length * 48);
-              currentAudio.onended = resolve;
-              currentAudio.onerror = resolve;
-              currentAudio.play().catch(resolve);
+              currentAudio.onended = finish;
+              currentAudio.onerror = finish;
+              currentAudio.play().catch(finish);
             });
           }
           if (seq === ttsPlaybackSeq && playedAny) {
@@ -3721,11 +3731,11 @@
 
       // Primary NLP: router.js via /api/parse (Groq default, switchable to Gemini)
       try {
-        const res = await fetch("/api/parse", {
+        const res = await fetchWithTimeout("/api/parse", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildAgentPayload({ transcript: payloadTranscript }))
-        });
+        }, 7500);
         if (reqId !== latestRequestId) return;
 
         if (res.ok) {
@@ -4139,7 +4149,7 @@
         if (hasAudioSTT()) {
           const base64 = await blobToBase64(partialBlob);
           if (!isListening || sessionSnap !== captureSessionId) return;
-          const res = await fetch("/api/agent", {
+          const res = await fetchWithTimeout("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -4150,7 +4160,7 @@
               apiKeyOverride: voiceConfig.apiKey || "",
               previewOnly: true
             })
-          });
+          }, 5000);
           if (!isListening || sessionSnap !== captureSessionId) return;
           const data = res.ok ? await res.json() : null;
           if (data && data.ok && data.transcript) {
@@ -4226,7 +4236,11 @@
           recAudioMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
                        : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4"
                        : "audio/webm";
-          silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType: recAudioMime });
+          try {
+            silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType: recAudioMime, audioBitsPerSecond: 24000 });
+          } catch {
+            silentMediaRecorder = new MediaRecorder(silentMediaStream, { mimeType: recAudioMime });
+          }
           silentMediaRecorder.ondataavailable = e => {
             if (e.data && e.data.size > 0) silentAudioChunks.push(e.data);
           };
@@ -4337,7 +4351,7 @@
           const base64 = await blobToBase64(audioBlob);
           if (reqId !== latestRequestId) return;
 
-          const res = await fetch("/api/agent", {
+          const res = await fetchWithTimeout("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(buildAgentPayload({
@@ -4345,7 +4359,7 @@
               mimeType: recAudioMime,
               fallbackTranscript: fallbackText
             }))
-          });
+          }, 9500);
           if (reqId !== latestRequestId) return;
 
           const data = res.ok ? await res.json() : await res.json().catch(() => null);

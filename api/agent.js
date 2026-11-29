@@ -28,6 +28,7 @@ async function transcribeWithSarvam({ audioBase64, mimeType, targetLang, apiKey 
   const res = await fetch("https://api.sarvam.ai/speech-to-text", {
     method: "POST",
     headers: { "api-subscription-key": apiKey },
+    signal: AbortSignal.timeout(4500),
     body: form
   });
   const data = await res.json();
@@ -47,6 +48,7 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
   const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(4500),
     body: form
   });
   const data = await res.json();
@@ -61,6 +63,7 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(4500),
       body: JSON.stringify({
         contents: [{
           parts: [
@@ -145,28 +148,48 @@ export default async function handler(req, res) {
 
   if (audioBase64) {
     const tasks = [];
+    let resolvedFast = false;
+    let notifyFast = null;
+    const fastWinnerSignal = new Promise(r => { notifyFast = r; });
+
+    const markFast = (text) => {
+      if (text && !resolvedFast) {
+        resolvedFast = true;
+        if (notifyFast) notifyFast(text);
+      }
+    };
+
     if (sarvamKey) {
       tasks.push(
         transcribeWithSarvam({ audioBase64, mimeType, targetLang, apiKey: sarvamKey })
-          .then(t => { sarvamText = t; })
+          .then(t => { sarvamText = t; markFast(t); })
           .catch(err => console.warn("Sarvam STT failed:", err.message))
       );
     }
     if (groqKey) {
       tasks.push(
         transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, apiKey: groqKey })
-          .then(t => { groqText = t; })
+          .then(t => { groqText = t; markFast(t); })
           .catch(err => console.warn("Groq whisper-large-v3 failed:", err.message))
       );
     }
     if (geminiKey) {
       tasks.push(
         transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey: geminiKey })
-          .then(t => { geminiText = t; })
+          .then(t => { geminiText = t; markFast(t); })
           .catch(err => console.warn("Gemini audio STT failed:", err.message))
       );
     }
-    await Promise.allSettled(tasks);
+
+    const allDone = Promise.allSettled(tasks);
+    if (tasks.length) {
+      // Wait for first valid STT transcript, then allow just 350ms grace for competing STT models (max 4.8s total)
+      await Promise.race([
+        fastWinnerSignal.then(() => Promise.race([allDone, new Promise(r => setTimeout(r, 350))])),
+        allDone,
+        new Promise(r => setTimeout(r, 4800))
+      ]);
+    }
   }
 
   const best = pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscript, targetLang });
