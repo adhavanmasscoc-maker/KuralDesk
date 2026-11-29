@@ -58,11 +58,11 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
 
 async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey }) {
   const { cleanMime } = buildAudioFileBlob(audioBase64, mimeType);
-  const sttModels = ["gemini-2.5-flash", "gemini-4-hydrogen", "gemini-3.8-flash"];
+  const sttModels = ["gemini-3.8-flash", "gemini-4-hydrogen"];
   let lastErr = "Gemini STT unavailable";
   for (const model of sttModels) {
     const genCfg = { responseMimeType: "application/json", temperature: 0.1 };
-    if (model === "gemini-2.5-flash") genCfg.thinkingConfig = { thinkingBudget: 0 };
+    if (model === "gemini-3.8-flash") genCfg.thinkingConfig = { thinkingBudget: 0 };
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {

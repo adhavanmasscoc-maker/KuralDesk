@@ -4037,7 +4037,7 @@
                 ? (rec.items.find(i => toCanonicalTamilItemName(i.itemName) === toCanonicalTamilItemName(s.itemName)) || rec.items[0])
                 : null;
               const isRestockDelta = rec.type === "ADD_STOCK" || (s.change || 0) > 0;
-              const spokenUnitPrice = Number(matchedLine?.unitPrice) || (isRestockDelta ? fallbackMentionedPrice : 0) || 0;
+              const spokenUnitPrice = (fallbackMentionedPrice > 0 ? fallbackMentionedPrice : Number(matchedLine?.unitPrice)) || 0;
               const key = ensureInventoryItem(s.itemName, matchedLine?.unit || (isRestockDelta ? "கிலோ" : "பீஸ்"), spokenUnitPrice, isRestockDelta, Math.abs(s.change || 0));
               if (key && state.inventory[key]) {
                 const item = state.inventory[key];
@@ -4045,7 +4045,9 @@
                 item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
                 if (isRestockDelta) {
                   item.baselineQty = item.qty > 0 ? item.qty : 1;
-                  if (spokenUnitPrice > 0) {
+                  if (fallbackMentionedPrice > 0) {
+                    item.price = fallbackMentionedPrice;
+                  } else if (spokenUnitPrice > 0) {
                     item.price = spokenUnitPrice;
                   } else if (!item.price || Number(item.price) <= 0) {
                     missingPriceItems.push({ key, name: item.name, unit: item.unit, addedQty: Math.abs(s.change || 0) });

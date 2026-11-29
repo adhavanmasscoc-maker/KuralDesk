@@ -50,7 +50,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
 4. DISTINGUISH STOCK, PRICE UPDATES, SALES, TANGISH & HISTORY INTENTS:
    - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "வந்தது" / "vandhiruku" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK.
      * IMPORTANT PRICE RULE FOR ADD_STOCK:
-       1) If the user ALSO mentions a new price per unit (e.g. "பொன்னி அரிசி 20 கிலோ சேர்த்து விலையை 65 ரூபாய் மாத்து" or "10kg banana arrived price 60"), set dbRecord.items=[{ itemName, qty, unit, unitPrice: 65, lineTotal: 0 }] so the app updates BOTH qty AND price!
+       1) If the user ALSO mentions a new price per unit (e.g. "பொன்னி அரிசி 20 கிலோ சேர்த்து விலையை 65 ரூபாய் மாத்து" or "10kg banana arrived price 60"), set dbRecord.items=[{ itemName, qty, unit, unitPrice: 65, lineTotal: 0 }] with the NEW spoken price (NEVER keep the old catalog price), and confirm the new price in spokenReply & uiDisplayText!
        2) If the item is NEW (not in shopState.inventory) OR has price 0 in shopState.inventory AND user did NOT mention any price/rate (e.g. "10 கிலோ வாழைப்பழம் வந்தது"), still record ADD_STOCK in stockDelta AND set needsFollowUp=true, pendingContext={ intent: "UPDATE_PRICE", qty, unit, items:[{ name: <itemName>, qty, unit }], missingField: "unitPrice" }, and ask Annachi what the price per unit is!
    - "விலை மாத்து" / "விலை 65" / "price change" / "rate maathu" (price change without adding stock) -> intent="UPDATE_PRICE", dbRecord.type="UPDATE_PRICE", dbRecord.items=[{ itemName, qty: 0, unit, unitPrice: 65, lineTotal: 0 }], stockDelta=[], totalAmount=0.
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
