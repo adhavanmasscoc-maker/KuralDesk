@@ -56,7 +56,8 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "வாங்கினவங்க பேரு" / "இன்னைக்கு யார் யார் வாங்குனா" / "லிஸ்ட் பண்ணு" / "எந்த டைம்" / "history" -> QUERY_HISTORY (inspect shopState.recentTransactions, list the customer names/items bought today in spokenReply & uiDisplayText, set uiCommand="TAB_KANAKKU", dbRecord.type="NONE").
    - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID.
-   - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (read shopState.udhaarLedger, set uiCommand="TAB_KADAN").
+   - "மொத்த கடன் எவ்வளவு" / "வர வேண்டி இருக்கு" / "kadan balance" / "total pending" -> CHECK_UDHAAR (use exact shopState.totalUdhaar & shopState.udhaarLedger without doing wrong mental math, set uiCommand="TAB_KADAN").
+   - "இன்னைக்கு மொத்த விற்பனை எவ்வளவு" / "வியாபாரம்" / "today sales" -> CHECK_SALES (use exact shopState.todaySales & shopState.billCount, never misread 6115 as 1515, set uiCommand="TAB_KANAKKU").
 5. NAVIGATION & UI CONTROL (uiCommand):
    - "முகப்பு" / "home" / "back" / "close" -> "TAB_HOME"
    - "ஸ்டாக் காட்டு" / "stock tab" -> "TAB_STOCK"

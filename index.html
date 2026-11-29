@@ -2339,8 +2339,10 @@
       if (num >= 1000) {
         const th = Math.floor(num / 1000);
         num %= 1000;
-        if (th === 1) {
-          parts.push(num > 0 ? "ஆயிரத்தி" : "ஆயிரம்");
+        const thExact = ["", "ஆயிரம்", "ரெண்டாயிரம்", "மூவாயிரம்", "நாலாயிரம்", "ஐயாயிரம்", "ஆறாயிரம்", "ஏழாயிரம்", "எட்டாயிரம்", "ஒன்பதாயிரம்"];
+        const thPrefix = ["", "ஆயிரத்தி", "ரெண்டாயிரத்தி", "மூவாயிரத்தி", "நாலாயிரத்தி", "ஐயாயிரத்தி", "ஆறாயிரத்தி", "ஏழாயிரத்தி", "எட்டாயிரத்தி", "ஒன்பதாயிரத்தி"];
+        if (th >= 1 && th <= 9) {
+          parts.push(num > 0 ? thPrefix[th] : thExact[th]);
         } else {
           parts.push(numberToTamilWords(th) + (num > 0 ? " ஆயிரத்தி" : " ஆயிரம்"));
         }
@@ -2372,18 +2374,22 @@
      * @returns {string} Pure Tamil spoken string.
      */
     function sanitizeTextForTamilTTS(text) {
-      return text
-        .replace(/₹\s*(\d+(?:\.\d+)?)/g, "$1 ரூபாய்")
+      return String(text || "")
+        .replace(/(\d),(?=\d)/g, "$1")
+        .replace(/₹\s*(\d+(?:\.\d+)?)/g, " $1 ரூபாய் ")
         .replace(/\bkg\b/gi, "கிலோ")
         .replace(/\bliter\b|\blitre\b|\bl\b/gi, "லிட்டர்")
         .replace(/\b0\.5\b/g, "அரை")
         .replace(/\b0\.25\b/g, "கால்")
         .replace(/\b0\.75\b/g, "முக்கால்")
         .replace(/\b1\.5\b/g, "ஒன்றரை")
-        .replace(/(\d+)\.5\b/g, (_, n) => `${numberToTamilWords(n)} அரை`)
-        .replace(/(\d+)\.25\b/g, (_, n) => `${numberToTamilWords(n)} கால்`)
-        .replace(/(\d+)\.75\b/g, (_, n) => `${numberToTamilWords(n)} முக்கால்`)
-        .replace(/\b\d+\b/g, (match) => numberToTamilWords(match));
+        .replace(/(\d+)\.5\b/g, (_, n) => ` ${numberToTamilWords(n)} அரை `)
+        .replace(/(\d+)\.25\b/g, (_, n) => ` ${numberToTamilWords(n)} கால் `)
+        .replace(/(\d+)\.75\b/g, (_, n) => ` ${numberToTamilWords(n)} முக்கால் `)
+        .replace(/(\d+)\.(\d+)/g, (_, a, b) => ` ${numberToTamilWords(a)} புள்ளி ${numberToTamilWords(b)} `)
+        .replace(/\d+/g, (match) => ` ${numberToTamilWords(match)} `)
+        .replace(/\s+/g, " ")
+        .trim();
     }
 
     let isSpeaking = false;
@@ -3772,6 +3778,8 @@
           udhaarLedger: Object.entries(state.udhaar).map(([customer, balance]) => ({
             customer, balance
           })),
+          totalUdhaar: Object.values(state.udhaar || {}).reduce((s, v) => s + (Number(v) || 0), 0),
+          billCount: state.billCount || 0,
           todaySales: state.todaySales,
           recentTransactions: state.transactions.slice(0, 6)
         }
@@ -4222,8 +4230,75 @@
       }
 
       const lowSuffix = lowAlerts.length ? ` கவனம் அண்ணாச்சி, ${lowAlerts.join(", ")} ஸ்டாக் கம்மியா இருக்கு.` : "";
-      const displayText = (parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || `கேட்டது: "${db?.rawTranscript || ""}"`) + lowSuffix;
-      const spokenText = (parsed.spokenReply || parsed.tamil_reply || displayText) + lowSuffix;
+      let displayText = (parsed.uiDisplayText || parsed.spokenReply || parsed.tamil_reply || `கேட்டது: "${db?.rawTranscript || ""}"`) + lowSuffix;
+      let spokenText = (parsed.spokenReply || parsed.tamil_reply || displayText) + lowSuffix;
+
+      // Deterministic State-Truth Guardrail: NEVER allow LLM arithmetic or Tamil-number misreading on live ledger totals!
+      if (parsed.intent === "CHECK_SALES") {
+        const totalSales = Math.round(Number(state.todaySales) || 0);
+        const totalUdhaar = Math.round(Object.values(state.udhaar || {}).reduce((s, v) => s + (Number(v) || 0), 0));
+        const bills = Number(state.billCount) || 0;
+        if (currentLang === "en") {
+          displayText = `Today's Total Sales: ₹${totalSales.toLocaleString("en-IN")} (${bills} bills) | Pending Credit: ₹${totalUdhaar.toLocaleString("en-IN")}`;
+          spokenText = `Annachi, today's total sales across ${bills} bills is ${totalSales} rupees, and pending credit is ${totalUdhaar} rupees.`;
+        } else {
+          displayText = `இன்னைக்கு மொத்த விற்பனை: ₹${totalSales.toLocaleString("en-IN")} (${bills} பில்கள்)${totalUdhaar > 0 ? ` | கடன் பாக்கி: ₹${totalUdhaar.toLocaleString("en-IN")}` : ""}`;
+          spokenText = `அண்ணாச்சி, இன்னைக்கு மொத்தம் ${numberToTamilWords(bills)} பில்லுல ${numberToTamilWords(totalSales)} ரூபாய் வியாபாரம் ஆயிடுச்சுங்க${totalUdhaar > 0 ? `, கடன் பாக்கி ${numberToTamilWords(totalUdhaar)} ரூபாய் இருக்குங்க` : ""}.`;
+        }
+      } else if (parsed.intent === "CHECK_UDHAAR") {
+        const entries = Object.entries(state.udhaar || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => Number(b[1]) - Number(a[1]));
+        const totalUdhaar = Math.round(entries.reduce((s, [, v]) => s + (Number(v) || 0), 0));
+        const queriedCust = db?.customerName && entries.find(([n]) => n.toLowerCase() === String(db.customerName).toLowerCase());
+        if (queriedCust) {
+          const [cName, cAmt] = queriedCust;
+          if (currentLang === "en") {
+            displayText = `${cName}'s Pending Credit: ₹${Number(cAmt).toLocaleString("en-IN")}`;
+            spokenText = `Annachi, ${cName} has a pending credit balance of ${cAmt} rupees.`;
+          } else {
+            displayText = `${cName} கடன் பாக்கி: ₹${Number(cAmt).toLocaleString("en-IN")}`;
+            spokenText = `அண்ணாச்சி, ${cName}கிட்ட இருந்து ${numberToTamilWords(cAmt)} ரூபாய் கடன் பாக்கி வர வேண்டி இருக்குங்க.`;
+          }
+        } else if (currentLang === "en") {
+          displayText = entries.length
+            ? `Total Pending Credit: ₹${totalUdhaar.toLocaleString("en-IN")} (${entries.map(([k, v]) => `${k}: ₹${v}`).join(", ")})`
+            : "Total Pending Credit: ₹0";
+          spokenText = entries.length
+            ? `Annachi, total pending credit from ${entries.length} customers is ${totalUdhaar} rupees. ${entries.slice(0, 3).map(([k, v]) => `${k} ${v} rupees`).join(", ")}.`
+            : "Annachi, there is no pending credit right now.";
+        } else {
+          displayText = entries.length
+            ? `மொத்த கடன் இருப்பு: ₹${totalUdhaar.toLocaleString("en-IN")} (${entries.map(([k, v]) => `${k}: ₹${v}`).join(", ")})`
+            : "மொத்த கடன் பாக்கி: ₹0";
+          spokenText = entries.length
+            ? `அண்ணாச்சி, மொத்தம் ${numberToTamilWords(entries.length)} பேர்கிட்ட இருந்து ${numberToTamilWords(totalUdhaar)} ரூபாய் கடன் வர வேண்டி இருக்குங்க. ${entries.slice(0, 3).map(([k, v]) => `${k} ${numberToTamilWords(v)} ரூபாய்`).join(", ")}.`
+            : "அண்ணாச்சி, இப்போ யார்கிட்டயும் கடன் பாக்கி இல்லைங்க!";
+        }
+      } else if (parsed.intent === "CHECK_STOCK" && db?.items?.length) {
+        const key = resolveInventoryKey(db.items[0].itemName);
+        if (key && state.inventory[key]) {
+          const it = state.inventory[key];
+          if (currentLang === "en") {
+            displayText = `${localizeItemName(it.name)}: ${it.qty} ${localizeUnit(it.unit)} in stock (₹${it.price}/${localizeUnit(it.unit)})`;
+            spokenText = `Annachi, we have ${it.qty} ${localizeUnit(it.unit)} of ${localizeItemName(it.name)} in stock at ${it.price} rupees per ${localizeUnit(it.unit)}.`;
+          } else {
+            displayText = `${it.name}: ${it.qty} ${it.unit} இருப்பு (₹${it.price}/${it.unit})`;
+            spokenText = `அண்ணாச்சி, ${it.name} ${numberToTamilWords(it.qty)} ${it.unit} ஸ்டாக் இருக்குங்க, ${it.unit} ${numberToTamilWords(it.price)} ரூபாய்.`;
+          }
+        }
+      } else if (currentLang === "ta" && db && (Number(db.totalAmount) || 0) >= 100 && (db.type === "SALE_CASH" || db.type === "SALE_GPAY" || db.type === "SALE_UDHAAR" || db.type === "UDHAAR_PAID")) {
+        const exactAmt = Math.round(Number(db.totalAmount));
+        const expectedWords = numberToTamilWords(exactAmt);
+        const firstToken = expectedWords.split(" ")[0];
+        if (firstToken && !spokenText.includes(firstToken)) {
+          const cust = db.customerName ? `${db.customerName} ` : "";
+          const modeLabel = db.type === "SALE_UDHAAR" ? "கடன் கணக்குல எழுதிட்டேங்க"
+                          : db.type === "SALE_GPAY" ? "ஜிபே கணக்குல ஏத்திட்டேங்க"
+                          : db.type === "UDHAAR_PAID" ? "வரவு வச்சிட்டேங்க"
+                          : "ரொக்கமா பில் போட்டாச்சுங்க";
+          spokenText = `சரிங்க அண்ணாச்சி, ${cust}மொத்தம் ${expectedWords} ரூபாய் ${modeLabel}!${lowSuffix}`;
+        }
+      }
+
       speakTamil(displayText, spokenText, { intent: parsed.intent, uiCommand: parsed.uiCommand });
     }
 
