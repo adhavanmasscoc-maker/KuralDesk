@@ -4109,6 +4109,18 @@
         };
 
         for (const rec of dbList) {
+          // Guardrail: never let "₹50 கணக்குல" ("at ₹50 rate") accidentally flip a walk-in cash bill into SALE_UDHAAR
+          if (rec.type === "SALE_UDHAAR") {
+            const rawT = String(rec.rawTranscript || "");
+            const hasCreditCue = /கடன்|உதார்|kadan|udhaar|credit|பாக்கி\s*எழுது|account-la/i.test(rawT);
+            const custInSpeech = rec.customerName && rawT.toLowerCase().includes(String(rec.customerName).toLowerCase());
+            if (!hasCreditCue && !custInSpeech) {
+              rec.type = "SALE_CASH";
+              rec.paymentMode = "CASH";
+              rec.customerName = null;
+              rec.udhaarDelta = null;
+            }
+          }
           const isSaleRec = rec.type === "SALE_CASH" || rec.type === "SALE_GPAY" || rec.type === "SALE_UDHAAR";
           const isPriceUpdateRec = rec.type === "UPDATE_PRICE";
           const isAdjustRec = rec.type === "ADJUST_STOCK";

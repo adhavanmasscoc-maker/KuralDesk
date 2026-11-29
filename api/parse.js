@@ -38,7 +38,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - RUPEE-FIRST / BUDGET QUANTITY: If the user specifies rupees before item ("நூறு ரூபாய்க்கு சர்க்கரை"), compute qty = +(rupees / unitPrice).toFixed(2) and lineTotal = rupees!
    - ADVANCE DEDUCTION IN CREDIT: If the user adds credit items AND says to subtract a prior advance ("அட்வான்ஸ் ₹500 கழிச்சுக்கோங்க"), subtract the advance from totalAmount and udhaarDelta.change (e.g. 750 - 500 = 250).
    - Determine paymentMode strictly by keywords:
-     * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR". NEVER use SALE_UDHAAR unless these credit words are spoken!
+     * If "கடன்" / "உதார்" / "kadan" / "udhaar" / "account-la podu" / "பாக்கி எழுது" -> intent="SALE_UDHAAR", dbRecord.type="SALE_UDHAAR", paymentMode="UDHAAR". NEVER use SALE_UDHAAR unless these credit words are spoken, and NEVER invent a customerName if none was spoken! Note: "₹50 கணக்குல" means "at the rate of ₹50", NOT credit!
      * Else if "ஜிபே" / "gpay" / "google pay" / "upi" / "online" / "phonepe" / "paytm" / "scan" -> intent="SALE_GPAY", dbRecord.type="SALE_GPAY", paymentMode="GPAY".
      * Else (default when no payment mode stated!) -> intent="SALE_CASH", dbRecord.type="SALE_CASH", paymentMode="CASH" (with customerName=null, needsFollowUp=false).
    - INSTANT PAYMENT MODE SWITCH (CHANGE_PAYMENT_MODE):
