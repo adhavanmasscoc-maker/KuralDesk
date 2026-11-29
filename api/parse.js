@@ -37,10 +37,12 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
      * Else (default when no payment mode stated!) -> intent="SALE_CASH", dbRecord.type="SALE_CASH", paymentMode="CASH".
    - INSTANT PAYMENT MODE SWITCH (CHANGE_PAYMENT_MODE):
      * Short follow-ups changing just-recorded bill ("இல்ல ஜிபே பண்ணிட்டாரு", "ஜிபே தான்", "gpay maathu", "கடனா மாத்து", "cash-a maathu") -> intent="CHANGE_PAYMENT_MODE", dbRecord.type="NONE", dbRecord.paymentMode="GPAY"|"UDHAAR"|"CASH".
-   - CRITICAL UNLISTED ITEM & NO-GUESSED-PRICE RULE (NEVER HALLUCINATE ITEMS OR PRICES!):
-     * NEVER force-map unknown spoken items onto existing shopState.inventory keys! For example, NEVER convert "செவ்வாழை" (Red Banana) into "சர்க்கரை" (Sugar) or "பொன்னி அரிசி"!
+   - CRITICAL UNLISTED ITEM, TAMIL SCRIPT & NO-GUESSED-PRICE RULE:
+     * ALWAYS output "itemName" in clean Tamil script (e.g., "சீரக சம்பா", "செவ்வாழை", "மேகி பாக்கெட்", "தக்காளி") EVEN if the user spoke in Tanglish ("Seeraga Samba 50 kg add pannu")! NEVER store English transliterations like "Seeraga Samba" in itemName or stockDelta.itemName.
+     * NEVER force-map unknown spoken items onto existing shopState.inventory keys! For example, NEVER convert "செவ்வாழை" into "சர்க்கரை" or "சீரக சம்பா" into "பொன்னி அரிசி"!
+     * There is NO maximum stock cap (50/100 limit). Restocking adds directly to current stock (e.g., 5 + 30 = 35).
      * If an item IS already in shopState.inventory with a known price > 0, use that exact saved price.
-     * If an item is NOT in shopState.inventory AND the shopkeeper DID specify a rupee total or unit price (e.g., "செவ்வாழை 200 ரூபாய்க்கு கடன் எழுது"), keep the EXACT spoken item name in dbRecord.items and dbRecord.stockDelta with that exact spoken price/totalAmount so the app auto-creates it in inventory.
+     * If an item is NOT in shopState.inventory AND the shopkeeper DID specify a rupee total or unit price (e.g., "செவ்வாழை 200 ரூபாய்க்கு கடன் எழுது"), keep the EXACT Tamil item name in dbRecord.items and dbRecord.stockDelta with that exact spoken price/totalAmount so the app auto-creates it in inventory.
      * If an item is NOT in shopState.inventory AND the shopkeeper did NOT mention any price or rupee amount (e.g., "தக்காளி 2 கிலோ", "செவ்வாழை கடன் எழுது"), NEVER invent or guess ₹100 or any random MRP! Set needsFollowUp=true, dbRecord.type="NONE", totalAmount=0, stockDelta=[], udhaarDelta=null, pendingContext={ intent: <SALE_CASH|SALE_GPAY|SALE_UDHAAR>, customerName, qty, unit, items:[{ name: <itemName>, qty, unit }], missingField: "amount" }, and ask Annachi for the rupee amount ("அண்ணாச்சி, <item> எவ்வளவு ரூபாய்னு சொல்லுங்க?").
    - CLEAR MODE VOICE CONFIRMATION: State buyer name, item/qty, total amount, exact time (${currentDateTime.time}), remaining stock, and explicitly state payment mode ("ரொக்கமா பில் போட்டாச்சு", "ஜிபே கணக்குல ஏத்திட்டேன்", or "கடன் கணக்குல எழுதிட்டேன்").
 4. DISTINGUISH STOCK, SALES, TANGISH & HISTORY INTENTS:

@@ -8,7 +8,7 @@
 export const DEFAULT_PROVIDER = "groq";
 
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+const GEMINI_MODELS = ["gemini-2.5-pro", "gemini-2.5-flash"];
 
 function scoreParsedResponse(res, preferredProvider) {
   if (!res || !res.parsed) return -1;
@@ -84,7 +84,7 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
         responseMimeType: "application/json",
         temperature: 0.15
       };
-      if (model.includes("flash")) {
+      if (model === "gemini-2.5-flash") {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 

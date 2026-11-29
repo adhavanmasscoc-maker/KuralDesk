@@ -5,13 +5,13 @@
  */
 (function (root) {
   const STATIC_INITIAL_DB = {
-    version: "v3.0",
+    version: "v3.1",
     inventory: {
-      ponni_rice: { name: "பொன்னி அரிசி", qty: 50, maxCap: 100, unit: "கிலோ", price: 50, low: 15 },
-      toor_dal:   { name: "துவரம் பருப்பு", qty: 12, maxCap: 25, unit: "கிலோ", price: 140, low: 5 },
-      sugar:      { name: "சர்க்கரை", qty: 15, maxCap: 30, unit: "கிலோ", price: 42, low: 5 },
-      keerai:     { name: "கீரை கட்டு", qty: 19, maxCap: 30, unit: "கட்டு", price: 15, low: 5 },
-      oil:        { name: "சமையல் எண்ணெய்", qty: 4, maxCap: 20, unit: "லிட்டர்", price: 135, low: 5 }
+      ponni_rice: { name: "பொன்னி அரிசி", qty: 50, baselineQty: 50, unit: "கிலோ", price: 50 },
+      toor_dal:   { name: "துவரம் பருப்பு", qty: 12, baselineQty: 12, unit: "கிலோ", price: 140 },
+      sugar:      { name: "சர்க்கரை", qty: 15, baselineQty: 15, unit: "கிலோ", price: 42 },
+      keerai:     { name: "கீரை கட்டு", qty: 19, baselineQty: 19, unit: "கட்டு", price: 15 },
+      oil:        { name: "சமையல் எண்ணெய்", qty: 4, baselineQty: 4, unit: "லிட்டர்", price: 135 }
     },
     udhaar: {
       "முருகன்": 335,

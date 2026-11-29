@@ -1142,7 +1142,6 @@
           </div>
         </div>
         <div class="header-actions">
-          <button class="live-pill" id="alwaysLiveBtn" onclick="toggleAlwaysLive()" title="Auto-Mic Live Mode">● நேரலை (Live)</button>
           <button class="lang-pill" id="langBtn" onclick="toggleLanguage()" title="Switch Tamil / English">த | EN</button>
           <button class="mute-pill" id="muteBtn" onclick="toggleMute()" title="Mute / Unmute Voice">🔊</button>
         </div>
@@ -1387,13 +1386,13 @@
      * Initial Kirana Store Ledger State (loaded from staticStore.js + persisted in localStorage).
      */
     const defaultState = window.STATIC_INITIAL_DB || {
-      version: "v3.0",
+      version: "v3.1",
       inventory: {
-        ponni_rice: { name: "பொன்னி அரிசி", qty: 50, maxCap: 100, unit: "கிலோ", price: 50, low: 15 },
-        toor_dal:   { name: "துவரம் பருப்பு", qty: 12, maxCap: 25, unit: "கிலோ", price: 140, low: 5 },
-        sugar:      { name: "சர்க்கரை", qty: 15, maxCap: 30, unit: "கிலோ", price: 42, low: 5 },
-        keerai:     { name: "கீரை கட்டு", qty: 19, maxCap: 30, unit: "கட்டு", price: 15, low: 5 },
-        oil:        { name: "சமையல் எண்ணெய்", qty: 4, maxCap: 20, unit: "லிட்டர்", price: 135, low: 5 }
+        ponni_rice: { name: "பொன்னி அரிசி", qty: 50, baselineQty: 50, unit: "கிலோ", price: 50 },
+        toor_dal:   { name: "துவரம் பருப்பு", qty: 12, baselineQty: 12, unit: "கிலோ", price: 140 },
+        sugar:      { name: "சர்க்கரை", qty: 15, baselineQty: 15, unit: "கிலோ", price: 42 },
+        keerai:     { name: "கீரை கட்டு", qty: 19, baselineQty: 19, unit: "கட்டு", price: 15 },
+        oil:        { name: "சமையல் எண்ணெய்", qty: 4, baselineQty: 4, unit: "லிட்டர்", price: 135 }
       },
       udhaar: { "முருகன்": 335, "செல்வம்": 280 },
       transactions: [],
@@ -1436,8 +1435,12 @@
     let state = (typeof window.initLocalDB === "function" ? window.initLocalDB("kuraldesk_db_v2") : null)
       || JSON.parse(localStorage.getItem("kuraldesk_db_v2") || "null")
       || structuredClone(defaultState);
-    if (!state.version) state.version = defaultState.version || "v3.0";
+    if (!state.version) state.version = defaultState.version || "v3.1";
     if (!Array.isArray(state.undoStack)) state.undoStack = [];
+    Object.values(state.inventory || {}).forEach(it => {
+      if (!it.baselineQty || it.baselineQty <= 0) it.baselineQty = Math.max(Number(it.qty) || 0, 1);
+      delete it.maxCap;
+    });
     const defaultVoiceConfig = {
       engine: "neural",
       voice: "ta-IN-PallaviNeural",
@@ -1555,6 +1558,12 @@
       "மேகி பாக்கெட்": "Maggi Pack",
       "செவ்வாழை": "Red Banana",
       "வாழைப்பழம்": "Banana",
+      "சீரக சம்பா": "Seeraga Samba Rice",
+      "தக்காளி": "Tomato",
+      "வெங்காயம்": "Onion",
+      "உளுந்தம் பருப்பு": "Urad Dal",
+      "கடலை பருப்பு": "Chana Dal",
+      "பாசிப்பருப்பு": "Moong Dal",
       "பால்": "Milk",
       "பிஸ்கட்": "Biscuit",
       "முட்டை": "Egg",
@@ -1569,6 +1578,29 @@
       "பீஸ்": "pcs",
       "எண்": "pcs"
     };
+
+    function getStockPct(item) {
+      const base = Number(item?.baselineQty) > 0 ? Number(item.baselineQty) : (Number(item?.qty) > 0 ? Number(item.qty) : 1);
+      return Math.max(0, Math.min(100, Math.round(((Number(item?.qty) || 0) / base) * 100)));
+    }
+
+    function toCanonicalTamilItemName(rawName) {
+      const s = String(rawName || "").trim();
+      if (!s) return "";
+      if (/seeraga\s*samba|சீரக\s*சம்பா/i.test(s)) return "சீரக சம்பா";
+      if (/sevvazhai|red\s*banana|செவ்வாழை/i.test(s)) return "செவ்வாழை";
+      if (/thakkali|tomato|தக்காளி/i.test(s)) return "தக்காளி";
+      if (/vengayam|onion|வெங்காயம்/i.test(s)) return "வெங்காயம்";
+      if (/ulundh|urad|உளுந்த/i.test(s)) return "உளுந்தம் பருப்பு";
+      if (/kadalai\s*paruppu|chana|கடலை\s*பருப்பு/i.test(s)) return "கடலை பருப்பு";
+      if (/pasi\s*paruppu|moong|பாசிப்பருப்பு/i.test(s)) return "பாசிப்பருப்பு";
+      if (/maggi|மேகி/i.test(s)) return "மேகி பாக்கெட்";
+      if (/paal|milk|பால்/i.test(s)) return "பால்";
+      if (/biscuit|பிஸ்கட்/i.test(s)) return "பிஸ்கட்";
+      if (/muttai|egg|முட்டை/i.test(s)) return "முட்டை";
+      if (/soap|சோப்பு/i.test(s)) return "சோப்பு";
+      return s;
+    }
 
     function localizeItemName(name) {
       if (currentLang !== "en") return name;
@@ -1644,8 +1676,7 @@
      */
     function explainCurrentNavBriefly() {
       const invArr = Object.values(state.inventory || {});
-      const getCap = i => i.maxCap || Math.max(i.qty, (i.low || 5) * 4, 20);
-      const lowItems = invArr.filter(i => i.qty <= i.low || Math.round((i.qty / getCap(i)) * 100) <= 25);
+      const lowItems = invArr.filter(i => getStockPct(i) < 5);
       const kadanEntries = Object.entries(state.udhaar || {})
         .filter(([, amt]) => Number(amt) > 0)
         .sort((a, b) => Number(b[1]) - Number(a[1]));
@@ -1812,9 +1843,7 @@
      */
     function renderLedger() {
       const invArr = Object.values(state.inventory);
-      const getCap = i => i.maxCap || Math.max(i.qty, (i.low || 5) * 4, 20);
-      const getPct = i => Math.min(100, Math.max(0, Math.round((i.qty / getCap(i)) * 100)));
-      const lowItems = invArr.filter(i => i.qty <= i.low || getPct(i) <= 25);
+      const lowItems = invArr.filter(i => getStockPct(i) < 5);
       const okCount = invArr.length - lowItems.length;
 
       // Compute 3-way Cash / GPay / Kadan totals cleanly
@@ -1913,36 +1942,36 @@
             </div></div>`;
       }
 
-      // Render Stock 2-Column Progress Cards
+      // Render Stock 2-Column Progress Cards (no fixed /50 cap, dynamic 100% baseline, strict <5% red alert)
       const filteredStock = invArr.filter(item => {
-        const isLow = item.qty <= item.low || getPct(item) <= 25;
+        const isLow = getStockPct(item) < 5;
         if (stockFilter === "low") return isLow;
         if (stockFilter === "ok") return !isLow;
         return true;
       });
       document.getElementById("stockList").innerHTML = filteredStock.map(item => {
-        const cap = getCap(item);
-        const pct = getPct(item);
-        const isCritical = item.qty <= item.low || pct <= 20;
-        const isWarn = !isCritical && pct < 50;
-        const barColor = isCritical ? "#DC2626" : isWarn ? "#D97706" : "#1A7544";
-        const badgeCls = isCritical ? "pct-low" : isWarn ? "pct-warn" : "pct-ok";
-        const badgeLbl = isCritical ? (currentLang === "en" ? "Low" : "குறைவு")
-                       : isWarn ? (currentLang === "en" ? "Warn" : "கவனம்")
+        const pct = getStockPct(item);
+        const isCritical = pct < 5;
+        const barColor = isCritical ? "#DC2626" : "#0D9488";
+        const cardBg = isCritical ? "background:#FEF2F2;border-color:#FECACA;" : "";
+        const badgeStyle = isCritical
+          ? "background:#FEE2E2;color:#DC2626;"
+          : "background:#CCFBF1;color:#0F766E;";
+        const badgeLbl = isCritical ? (currentLang === "en" ? "Low" : "கம்மி")
                        : (currentLang === "en" ? "OK" : "சரி");
         const dispUnit = localizeUnit(item.unit);
         return `
-          <div class="stock-card">
+          <div class="stock-card" style="${cardBg}">
             <div class="stock-card-top">
               <div class="stock-card-name">${localizeItemName(item.name)}</div>
               <div class="stock-card-price">₹${item.price}<small>/ ${dispUnit}</small></div>
             </div>
             <div class="stock-bar-track">
-              <div class="stock-bar-fill" style="width:${Math.max(8, pct)}%;background:${barColor};"></div>
+              <div class="stock-bar-fill" style="width:${pct}%;background:${barColor};"></div>
             </div>
             <div class="stock-card-foot">
-              <span>${item.qty} / ${cap} ${dispUnit}</span>
-              <span class="pct-badge ${badgeCls}">${pct}% • ${badgeLbl}</span>
+              <span style="font-weight:800;">${item.qty} ${dispUnit} • ${pct}%</span>
+              <span class="pct-badge" style="${badgeStyle}">${badgeLbl}</span>
             </div>
           </div>`;
       }).join("");
@@ -2150,7 +2179,7 @@
         body: JSON.stringify({ entry })
       }).catch(() => {});
     }
-    let alwaysLive = localStorage.getItem("kuraldesk_always_live") === "true";
+    let alwaysLive = false;
     let serverHasGroq = false;
     let serverHasAudioSTT = false;
     let liveSessionActive = false;
@@ -2166,27 +2195,13 @@
       return hasAudioSTT();
     }
 
-    /**
-     * Toggles Always-Live hands-free mode where the mic automatically re-opens after AI speaks.
-     */
     function toggleAlwaysLive() {
-      alwaysLive = !alwaysLive;
-      localStorage.setItem("kuraldesk_always_live", String(alwaysLive));
-      if (!alwaysLive) {
-        liveSessionActive = false;
-        clearTimeout(autoMicTimer);
-      }
-      updateAlwaysLiveUI();
+      alwaysLive = false;
+      liveSessionActive = false;
+      clearTimeout(autoMicTimer);
     }
 
-    function updateAlwaysLiveUI() {
-      const btn = document.getElementById("alwaysLiveBtn");
-      if (!btn) return;
-      btn.textContent = alwaysLive
-        ? (currentLang === "en" ? "● Live" : "● நேரலை (Live)")
-        : (currentLang === "en" ? "⚪ Tap" : "⚪ தட்டிப் பேசு");
-      btn.classList.toggle("off", !alwaysLive);
-    }
+    function updateAlwaysLiveUI() {}
 
     /**
      * Safely starts deliberate Record -> Tick/Cancel capture.
@@ -2788,7 +2803,7 @@
             || Object.keys(state.inventory).find(k => state.inventory[k].name === itemName)
             || ("dyn_" + itemName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, ""));
           if (!state.inventory[key]) {
-            state.inventory[key] = { name: itemName, qty: 20, maxCap: 20, unit, price: +(amt / Math.max(1, qty)).toFixed(2), low: 5 };
+            state.inventory[key] = { name: toCanonicalTamilItemName(itemName), qty: 20, baselineQty: 20, unit, price: +(amt / Math.max(1, qty)).toFixed(2) };
           }
           state.inventory[key].qty = Math.max(0, +(state.inventory[key].qty - qty).toFixed(2));
           state.todaySales += amt;
@@ -2869,21 +2884,38 @@
         return true;
       }
 
-      // 3. Restock -> move to Stock tab + speak
-      if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|added|arrived|vanthuruchu/i.test(lower)) {
+      // 3. Restock -> move to Stock tab + add in Tamil script + reset 100% baseline (no /50 cap)
+      if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|added|arrived|vanthuruchu|add\s*pannu|stock\s*add/i.test(lower)) {
         const qty = extractQty(lower, 0);
-        const key = matchItemAlias(lower);
+        let key = matchItemAlias(lower);
+        const finalQty = qty > 0 ? qty : 20;
         if (!key) {
-          const askQty = qty > 0 ? qty : 10;
-          pendingContext = { intent: "ADD_STOCK", customerName: null, items: [{ name: "", qty: askQty, unit: "kg" }], missingField: "item" };
-          switchTab("stock");
-          speakTamil(`எந்தப் பொருள் ${askQty} கிலோ வந்திருக்கு அண்ணாச்சி?`);
-          return true;
+          const guessedName = toCanonicalTamilItemName(
+            cleanedText
+              .replace(/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|stock|added|arrived|vanthuruchu|add\s*pannu|pannu/gi, "")
+              .replace(/\d+(?:\.\d+)?\s*(?:கிலோ|kg|லிட்டர்|litre|பாக்கெட்|packet|கட்டு)?/gi, "")
+              .replace(/\s+/g, " ")
+              .trim()
+          );
+          if (guessedName.length >= 2) {
+            key = Object.keys(state.inventory).find(k => state.inventory[k].name === guessedName)
+               || ("dyn_" + guessedName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, ""));
+            if (!state.inventory[key]) {
+              const uLbl = /லிட்டர்|litre/i.test(lower) ? "லிட்டர்" : /பாக்கெட்|packet/i.test(lower) ? "பாக்கெட்" : /கட்டு/i.test(lower) ? "கட்டு" : "கிலோ";
+              state.inventory[key] = { name: guessedName, qty: 0, baselineQty: finalQty, unit: uLbl, price: 0 };
+            }
+          } else {
+            const askQty = qty > 0 ? qty : 10;
+            pendingContext = { intent: "ADD_STOCK", customerName: null, items: [{ name: "", qty: askQty, unit: "kg" }], missingField: "item" };
+            switchTab("stock");
+            speakTamil(`எந்தப் பொருள் ${askQty} கிலோ வந்திருக்கு அண்ணாச்சி?`);
+            return true;
+          }
         }
         pushUndoSnapshot();
-        const finalQty = qty > 0 ? qty : 20;
         const item = state.inventory[key];
         item.qty = +(item.qty + finalQty).toFixed(2);
+        item.baselineQty = item.qty;
         pendingContext = null;
         state.transactions.unshift({ desc: `+${finalQty} ${item.unit} ${item.name} வரவு`, type: "ADD_STOCK", amount: 0, time: nowTime });
         saveState();
@@ -3012,7 +3044,7 @@
           const raw = lower.split(dc.re)[0];
           const q = extractQty(raw.split(",").pop(), dc.def);
           if (!state.inventory[dc.key]) {
-            state.inventory[dc.key] = { name: dc.name, qty: 20, maxCap: 20, unit: dc.unit, price: dc.price, low: 5 };
+            state.inventory[dc.key] = { name: dc.name, qty: 20, baselineQty: 20, unit: dc.unit, price: dc.price };
           }
           pendingMutations.push([dc.key, q]);
           const lp = +(q * state.inventory[dc.key].price).toFixed(2);
@@ -3067,7 +3099,7 @@
           }
           const unitPrice = q > 0 ? +(totalAmt / q).toFixed(2) : totalAmt;
           if (!state.inventory[dynKey]) {
-            state.inventory[dynKey] = { name: itemTitle, qty: 20, maxCap: 20, unit: unitLabel, price: unitPrice, low: 5 };
+            state.inventory[dynKey] = { name: toCanonicalTamilItemName(itemTitle), qty: 20, baselineQty: 20, unit: unitLabel, price: unitPrice };
           }
           pendingMutations.push([dynKey, q]);
           billTotal += totalAmt;
@@ -3494,19 +3526,20 @@
       let committedAnyMutation = false;
 
       if (dbList.length) {
-        const ensureInventoryItem = (itemName, fallbackUnit = "பீஸ்", fallbackPrice = 20) => {
-          let key = matchItemAlias(itemName || "")
-                 || Object.keys(state.inventory).find(k => state.inventory[k].name === itemName);
-          if (!key && itemName) {
-            key = "dyn_" + itemName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, "");
+        const ensureInventoryItem = (itemName, fallbackUnit = "பீஸ்", fallbackPrice = 0, isRestock = false, addedQty = 0) => {
+          const canonicalName = toCanonicalTamilItemName(itemName || "");
+          let key = matchItemAlias(canonicalName)
+                 || Object.keys(state.inventory).find(k => state.inventory[k].name === canonicalName);
+          if (!key && canonicalName) {
+            key = "dyn_" + canonicalName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, "");
             if (!state.inventory[key]) {
+              const initQty = isRestock ? 0 : 20;
               state.inventory[key] = {
-                name: itemName,
-                qty: 20,
-                maxCap: 20,
+                name: canonicalName,
+                qty: initQty,
+                baselineQty: isRestock ? Math.max(addedQty, 1) : 20,
                 unit: fallbackUnit || "பீஸ்",
-                price: Number(fallbackPrice) || 20,
-                low: 5
+                price: Number(fallbackPrice) || 0
               };
             }
           }
@@ -3527,13 +3560,17 @@
           if (Array.isArray(rec.stockDelta)) {
             rec.stockDelta.forEach(s => {
               const matchedLine = Array.isArray(rec.items) ? rec.items.find(i => i.itemName === s.itemName) : null;
-              const key = ensureInventoryItem(s.itemName, matchedLine?.unit || "பீஸ்", matchedLine?.unitPrice || 20);
+              const isRestockDelta = rec.type === "ADD_STOCK" || (s.change || 0) > 0;
+              const key = ensureInventoryItem(s.itemName, matchedLine?.unit || (isRestockDelta ? "கிலோ" : "பீஸ்"), matchedLine?.unitPrice || 0, isRestockDelta, Math.abs(s.change || 0));
               if (key && state.inventory[key]) {
                 const item = state.inventory[key];
-                const wasLow = item.qty <= item.low;
+                const wasLow = getStockPct(item) < 5;
                 item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
+                if (isRestockDelta) {
+                  item.baselineQty = item.qty > 0 ? item.qty : 1;
+                }
                 remainingParts.push(`${item.name} ${item.qty} ${item.unit}`);
-                if (!wasLow && item.qty <= item.low && (s.change || 0) < 0) {
+                if (!wasLow && getStockPct(item) < 5 && (s.change || 0) < 0) {
                   lowAlerts.push(item.name);
                 }
               }
