@@ -27,6 +27,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
    - ONLY use pendingContext when the user's current transcript is a SHORT REPLY answering your previous question (e.g., just an item name like "அரிசி" / "செவ்வாழை", or just an amount/quantity like "200 rubai", "rendu nooru rubai", "5 கிலோ").
    - UNIVERSAL NUMBER & CURRENCY PARSER: Parse ALL number formats identically -> ASCII digits ("200 rubai", "₹200", "200"), Tamil words ("இருநூறு", "ரெண்டு நூறு", "ஐம்பது"), AND Tanglish ("rendu nooru rubai", "irunooru", "anju kilo")! Store numeric digits (e.g. 200) in totalAmount / unitPrice / lineTotal / udhaarDelta.change / pendingContext.qty, while writing spoken Tamil words ("இருநூறு ரூபாய்") in spokenReply.
    - If pendingContext.missingField === "amount" and user answers "200 rubai" / "rendu nooru rubai" / "இருநூறு", immediately complete the pending SALE_CASH / SALE_GPAY / SALE_UDHAAR / UDHAAR_PAID with totalAmount=200!
+   - If pendingContext.missingField === "unitPrice" and user answers a price ("60", "60 rubai", "அறுபது ரூபாய்"), immediately return intent="UPDATE_PRICE", dbRecord.type="UPDATE_PRICE", dbRecord.items=[{ itemName: pendingContext.items[0].name, qty: 0, unit: pendingContext.items[0].unit, unitPrice: 60, lineTotal: 0 }], stockDelta=[], totalAmount=0, needsFollowUp=false, pendingContext=null!
    - If the user starts a brand-new sentence with a customer name, verb, or new quantity, DISCARD any old pendingContext and extract fresh!
    - If user says "10kg stock vandhiruku" WITHOUT naming an item, set intent: "ADD_STOCK", needsFollowUp: true, save pendingContext: { intent: "ADD_STOCK", qty: 10, unit: "kg", missingField: "item" }, and ask which item arrived.
 3. 3-WAY PAYMENT MODE RULE (CASH | GPAY | UDHAAR) & DYNAMIC UNLISTED ITEMS:
@@ -45,8 +46,12 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
      * If an item is NOT in shopState.inventory AND the shopkeeper DID specify a rupee total or unit price (e.g., "செவ்வாழை 200 ரூபாய்க்கு கடன் எழுது"), keep the EXACT Tamil item name in dbRecord.items and dbRecord.stockDelta with that exact spoken price/totalAmount so the app auto-creates it in inventory.
      * If an item is NOT in shopState.inventory AND the shopkeeper did NOT mention any price or rupee amount (e.g., "தக்காளி 2 கிலோ", "செவ்வாழை கடன் எழுது"), NEVER invent or guess ₹100 or any random MRP! Set needsFollowUp=true, dbRecord.type="NONE", totalAmount=0, stockDelta=[], udhaarDelta=null, pendingContext={ intent: <SALE_CASH|SALE_GPAY|SALE_UDHAAR>, customerName, qty, unit, items:[{ name: <itemName>, qty, unit }], missingField: "amount" }, and ask Annachi for the rupee amount ("அண்ணாச்சி, <item> எவ்வளவு ரூபாய்னு சொல்லுங்க?").
    - CLEAR MODE VOICE CONFIRMATION: State buyer name, item/qty, total amount, exact time (${currentDateTime.time}), remaining stock, and explicitly state payment mode ("ரொக்கமா பில் போட்டாச்சு", "ஜிபே கணக்குல ஏத்திட்டேன்", or "கடன் கணக்குல எழுதிட்டேன்").
-4. DISTINGUISH STOCK, SALES, TANGISH & HISTORY INTENTS:
-   - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "vandhiruku" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK.
+4. DISTINGUISH STOCK, PRICE UPDATES, SALES, TANGISH & HISTORY INTENTS:
+   - "ஸ்டாக் வந்துருக்கு" / "வந்து இருக்கு" / "வந்தது" / "vandhiruku" / "arrived" / "போடு" / "ஏத்து" -> ADD_STOCK.
+     * IMPORTANT PRICE RULE FOR ADD_STOCK:
+       1) If the user ALSO mentions a new price per unit (e.g. "பொன்னி அரிசி 20 கிலோ சேர்த்து விலையை 65 ரூபாய் மாத்து" or "10kg banana arrived price 60"), set dbRecord.items=[{ itemName, qty, unit, unitPrice: 65, lineTotal: 0 }] so the app updates BOTH qty AND price!
+       2) If the item is NEW (not in shopState.inventory) OR has price 0 in shopState.inventory AND user did NOT mention any price/rate (e.g. "10 கிலோ வாழைப்பழம் வந்தது"), still record ADD_STOCK in stockDelta AND set needsFollowUp=true, pendingContext={ intent: "UPDATE_PRICE", qty, unit, items:[{ name: <itemName>, qty, unit }], missingField: "unitPrice" }, and ask Annachi what the price per unit is!
+   - "விலை மாத்து" / "விலை 65" / "price change" / "rate maathu" (price change without adding stock) -> intent="UPDATE_PRICE", dbRecord.type="UPDATE_PRICE", dbRecord.items=[{ itemName, qty: 0, unit, unitPrice: 65, lineTotal: 0 }], stockDelta=[], totalAmount=0.
    - "ஸ்டாக் எவ்வளவு" / "எவ்ளோ இருக்கு" / "இருப்பு" / "check" -> CHECK_STOCK.
    - "டீடைல் சொல்லு" / "யார் வாங்குனா" / "வாங்கினவங்க பேரு" / "இன்னைக்கு யார் யார் வாங்குனா" / "லிஸ்ட் பண்ணு" / "எந்த டைம்" / "history" -> QUERY_HISTORY (inspect shopState.recentTransactions, list the customer names/items bought today in spokenReply & uiDisplayText, set uiCommand="TAB_KANAKKU", dbRecord.type="NONE").
    - "கடன் கொடுத்துட்டான்" / "paid back" / "balance clear" / "கட்டிட்டாரு" -> UDHAAR_PAID.
@@ -75,7 +80,7 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
   "rephrased_input": "Clean, unambiguous ${targetLang === "en" ? "English" : "Tamil"} restatement of what the shopkeeper said/meant",
   "spokenReply": "${targetLang === "en" ? "Natural spoken Indian English addressing Annachi (numbers in words, zero symbols)" : "Natural spoken பேச்சுத்தமிழ் only (no digits 0-9, no English words). For sales: include buyer name, item/qty, payment mode (ரொக்கம்/ஜிபே/கடன்), exact time in Tamil words, and remaining stock!"}",
   "uiDisplayText": "Clean ${targetLang === "en" ? "English" : "Tamil"} summary with buyer name, item/qty, ₹ total, payment mode, time, and remaining stock for screen",
-  "intent": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | CHANGE_PAYMENT_MODE | UDHAAR_PAID | ADD_STOCK | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
+  "intent": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | CHANGE_PAYMENT_MODE | UDHAAR_PAID | ADD_STOCK | UPDATE_PRICE | CHECK_STOCK | CHECK_UDHAAR | CHECK_SALES | QUERY_HISTORY | GET_TIME_DATE | UI_CONTROL | UNDO_LAST | SMALL_TALK | UNKNOWN",
   "uiCommand": "NONE | TAB_HOME | TAB_STOCK | TAB_KADAN | TAB_KANAKKU | OPEN_LEDGER | CLOSE_LEDGER | STOP_SPEAKING | CLEAR_SCREEN | RESET_DB | SWITCH_PROVIDER_GEMINI | SWITCH_PROVIDER_GROQ",
   "needsFollowUp": boolean,
   "pendingContext": {
@@ -84,14 +89,14 @@ ${customPersona ? `Custom Persona Instruction: ${customPersona}\n` : ""}Return O
     "qty": "number or null",
     "unit": "string or null",
     "items": [{ "name": "string", "qty": number, "unit": "string" }],
-    "missingField": "item | qty | customerName | amount | null"
+    "missingField": "item | qty | customerName | amount | unitPrice | null"
   } | null,
   "dbRecord": {
     "transactionId": "${txnId}",
     "date": "${currentDateTime.date}",
     "time": "${currentDateTime.time}",
     "dayOfWeek": "${currentDateTime.dayOfWeek}",
-    "type": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | NONE",
+    "type": "SALE_CASH | SALE_GPAY | SALE_UDHAAR | UDHAAR_PAID | ADD_STOCK | UPDATE_PRICE | NONE",
     "customerName": "string or null",
     "paymentMode": "CASH | GPAY | UDHAAR | NONE",
     "items": [{ "itemName": "string", "qty": number, "unit": "string", "unitPrice": number, "lineTotal": number }],

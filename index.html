@@ -2961,6 +2961,17 @@
       return m ? parseFloat(m[1]) : fallback;
     }
 
+    function extractUnitPriceMention(text) {
+      const s = String(text || "").toLowerCase();
+      const hasPriceCue = /விலை|விலையை|விலையா|மாத்த|மாத்து|மாற்ற|price|rate|per\s*kg|கிலோக்கு|கிலோ\s*விலை|ரூபாயா|ரூபாய்னு/i.test(s);
+      if (!hasPriceCue) return 0;
+      const m1 = s.match(/(?:விலை\w*|price|rate|per\s*kg|கிலோக்கு|கிலோ\s*விலை|₹|rs\.?)\s*(?:வந்து\s*)?(\d+(?:\.\d+)?)/i);
+      if (m1) return parseFloat(m1[1]);
+      const m2 = s.match(/(\d+(?:\.\d+)?)\s*(?:ரூபாய்\w*|ரூபா|rubai|ruba|rupees?|rs\.?)\s*(?:ஆ|யா|னு|மாத்த|மாத்து|விலை|price|rate)?/i);
+      if (m2) return parseFloat(m2[1]);
+      return 0;
+    }
+
     /**
      * Executes UI_CONTROL commands returned by Gemini or the local fast-path.
      * @param {string} uiCommand - UI command identifier.
@@ -3100,6 +3111,43 @@
 
       // 1. Complete any pending multi-turn question immediately
       if (pendingContext) {
+        if (pendingContext.missingField === "unitPrice") {
+          const newPrice = extractTamilTanglishAmount(lower, 0);
+          if (newPrice > 0) {
+            pushUndoSnapshot();
+            const ctxItem = Array.isArray(pendingContext.items) && pendingContext.items[0];
+            const key = (ctxItem && ctxItem.key) || resolveInventoryKey(ctxItem?.name || "");
+            if (key && state.inventory[key]) {
+              state.inventory[key].price = newPrice;
+              const it = state.inventory[key];
+              state.transactions.unshift({
+                desc: `விலை: ${it.name} ₹${newPrice}/${it.unit}`,
+                type: "UPDATE_PRICE",
+                amount: 0,
+                time: nowTime
+              });
+              pendingContext = null;
+              lastActionCompleted = true;
+              lastValidUtterance = "";
+              saveState();
+              playSaveChime();
+              switchTab("stock");
+              if (currentLang === "en") {
+                speakTamil(
+                  `Updated ${localizeItemName(it.name)} price to ₹${newPrice}/${localizeUnit(it.unit)}, Annachi!`,
+                  `Updated ${localizeItemName(it.name)} price to ${newPrice} rupees per ${localizeUnit(it.unit)}.`
+                );
+              } else {
+                speakTamil(
+                  `சரி அண்ணாச்சி, ${it.name} விலை ${it.unit} ₹${newPrice}னு சேமிச்சிட்டேன்!`,
+                  `சரி அண்ணாச்சி, ${it.name} விலை ${it.unit} ${numberToTamilWords(newPrice)} ரூபாய்னு சேமிச்சிட்டேங்க!`
+                );
+              }
+              return true;
+            }
+          }
+        }
+
         const isAmountReply = pendingContext.missingField === "amount" || /ரூபா|ரூபாய்|ruba|rubai|rupee|rs\.?|₹/i.test(lower);
         const amt = isAmountReply ? extractTamilTanglishAmount(lower, 0) : 0;
         if (isAmountReply && amt > 0) {
@@ -3199,16 +3247,17 @@
         return true;
       }
 
-      // 3. Restock -> move to Stock tab + add in Tamil script + reset 100% baseline (no /50 cap)
+      // 3. Restock -> move to Stock tab + add in Tamil script + reset 100% baseline + update or ask unit price
       if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வந்தது|வந்தாச்சு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|added|arrived|vanthuruchu|vandhuchu|add\s*pannu|stock\s*add/i.test(lower)) {
         const qty = extractQty(lower, 0);
+        const mentionedPrice = extractUnitPriceMention(lower);
         let key = matchItemAlias(lower);
         const finalQty = qty > 0 ? qty : 20;
         if (!key) {
           const guessedName = toCanonicalTamilItemName(
             cleanedText
-              .replace(/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வந்தது|வந்தாச்சு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|stock|added|arrived|vanthuruchu|vandhuchu|add\s*pannu|pannu/gi, "")
-              .replace(/\d+(?:\.\d+)?\s*(?:கிலோ|kg|லிட்டர்|litre|பாக்கெட்|packet|கட்டு)?/gi, "")
+              .replace(/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வந்தது|வந்தாச்சு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|விலையை|விலை|மாத்தணும்|மாத்து|கிலோக்கு|stock|added|arrived|vanthuruchu|vandhuchu|add\s*pannu|pannu/gi, "")
+              .replace(/\d+(?:\.\d+)?\s*(?:கிலோ|kg|லிட்டர்|litre|பாக்கெட்|packet|கட்டு|ரூபாய்\w*|ரூபா|rupees?|rs\.?)?/gi, "")
               .replace(/\s+/g, " ")
               .trim()
           );
@@ -3217,7 +3266,7 @@
                || ("dyn_" + guessedName.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, ""));
             if (!state.inventory[key]) {
               const uLbl = /லிட்டர்|litre/i.test(lower) ? "லிட்டர்" : /பாக்கெட்|packet/i.test(lower) ? "பாக்கெட்" : /கட்டு/i.test(lower) ? "கட்டு" : "கிலோ";
-              state.inventory[key] = { name: guessedName, qty: 0, baselineQty: finalQty, unit: uLbl, price: 0 };
+              state.inventory[key] = { name: guessedName, qty: 0, baselineQty: finalQty, unit: uLbl, price: mentionedPrice > 0 ? mentionedPrice : 0 };
             }
           } else {
             const askQty = qty > 0 ? qty : 10;
@@ -3231,12 +3280,58 @@
         const item = state.inventory[key];
         item.qty = +(item.qty + finalQty).toFixed(2);
         item.baselineQty = item.qty;
+        if (mentionedPrice > 0) item.price = mentionedPrice;
         pendingContext = null;
         state.transactions.unshift({ desc: `+${finalQty} ${item.unit} ${item.name} வரவு`, type: "ADD_STOCK", amount: 0, time: nowTime });
         saveState();
         switchTab("stock");
-        speakTamil(`சரி அண்ணாச்சி, ${finalQty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.`);
+        if (!item.price || Number(item.price) <= 0) {
+          pendingContext = {
+            intent: "UPDATE_PRICE",
+            customerName: null,
+            qty: finalQty,
+            unit: item.unit,
+            items: [{ name: item.name, key, qty: finalQty, unit: item.unit }],
+            missingField: "unitPrice",
+            expiresAt: Date.now() + 45000
+          };
+          if (currentLang === "en") {
+            speakTamil(
+              `Added ${finalQty} ${localizeUnit(item.unit)} ${localizeItemName(item.name)} to stock! What is the price per ${localizeUnit(item.unit)}, Annachi?`,
+              `Added ${finalQty} ${localizeUnit(item.unit)} ${localizeItemName(item.name)}! What is the price per ${localizeUnit(item.unit)}?`
+            );
+          } else {
+            speakTamil(
+              `${item.name} ${finalQty} ${item.unit} சேர்த்துட்டேன்! ${item.unit} என்ன விலைன்னு சொல்லுங்க அண்ணாச்சி?`,
+              `${item.name} ${numberToTamilWords(finalQty)} ${item.unit} சேர்த்துட்டேன்! ${item.unit} என்ன விலைன்னு சொல்லுங்க அண்ணாச்சி?`
+            );
+          }
+          return true;
+        }
+        const priceSuffix = mentionedPrice > 0 ? ` விலை ${item.unit} ₹${item.price}னு மாத்திட்டேன்.` : "";
+        speakTamil(`சரி அண்ணாச்சி, ${finalQty} ${item.unit} ${item.name} ஸ்டாக்ல சேர்த்துட்டேன். மொத்தம் ${item.qty} ${item.unit} இருக்கு.${priceSuffix}`);
         return true;
+      }
+
+      // 3B. Standalone Price Update ("பொன்னி அரிசி விலை 65 ரூபாய் மாத்து")
+      const standalonePrice = extractUnitPriceMention(lower);
+      if (standalonePrice > 0 && /விலை|price|rate|மாத்து|மாத்த/i.test(lower)) {
+        const key = matchItemAlias(lower) || resolveInventoryKey(cleanedText);
+        if (key && state.inventory[key]) {
+          pushUndoSnapshot();
+          const item = state.inventory[key];
+          item.price = standalonePrice;
+          pendingContext = null;
+          state.transactions.unshift({ desc: `விலை: ${item.name} ₹${standalonePrice}/${item.unit}`, type: "UPDATE_PRICE", amount: 0, time: nowTime });
+          saveState();
+          switchTab("stock");
+          speakTamil(
+            currentLang === "en"
+              ? `Updated ${localizeItemName(item.name)} price to ₹${standalonePrice}/${localizeUnit(item.unit)}, Annachi!`
+              : `சரி அண்ணாச்சி, ${item.name} விலை ${item.unit} ₹${standalonePrice}னு மாத்திட்டேன்!`
+          );
+          return true;
+        }
       }
 
       // 4A. Today's Buyers / History Query -> move to Kanakku tab + list customer names
@@ -3721,9 +3816,10 @@
       // Discard stale pendingContext after 45s TTL or when user starts a brand-new unrelated sentence
       if (pendingContext) {
         const isExpired = pendingContext.expiresAt && Date.now() > pendingContext.expiresAt;
-        const isAmountFollowUp = pendingContext.missingField === "amount" || /ரூபா|ரூபாய்|ruba|rubai|rupee|rs\.?|₹/i.test(lower);
+        const hasNumReply = extractTamilTanglishAmount(lower, 0) > 0;
+        const isAmountFollowUp = ((pendingContext.missingField === "amount" || pendingContext.missingField === "unitPrice") && (hasNumReply || /ரூபா|ரூபாய்|ruba|rubai|rupee|rs\.?|₹/i.test(lower)));
         const wordCount = cleanedText.split(/\s+/).length;
-        const startsNewIntent = !isAmountFollowUp && (wordCount >= 3 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower));
+        const startsNewIntent = !isAmountFollowUp && (wordCount >= 4 || /முருகன்|செல்வம்|வாங்கி|வந்து|கடன்|காசு|ஸ்டாக்|எவ்ளோ/i.test(lower));
         if (isExpired || startsNewIntent) {
           pendingContext = null;
         }
@@ -3822,7 +3918,7 @@
     function autoNavigateByIntent(intent) {
       if (intent === "CHECK_UDHAAR" || intent === "SALE_UDHAAR" || intent === "UDHAAR_PAID") {
         switchTab("kadan");
-      } else if (intent === "CHECK_STOCK" || intent === "ADD_STOCK") {
+      } else if (intent === "CHECK_STOCK" || intent === "ADD_STOCK" || intent === "UPDATE_PRICE") {
         switchTab("stock");
       } else if (intent === "CHECK_SALES" || intent === "QUERY_HISTORY") {
         switchTab("kanakku");
@@ -3870,6 +3966,7 @@
       const nowTime = db?.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const lowAlerts = [];
       const remainingParts = [];
+      const missingPriceItems = [];
       let committedAnyMutation = false;
 
       if (dbList.length) {
@@ -3895,8 +3992,9 @@
 
         for (const rec of dbList) {
           const isSaleRec = rec.type === "SALE_CASH" || rec.type === "SALE_GPAY" || rec.type === "SALE_UDHAAR";
+          const isPriceUpdateRec = rec.type === "UPDATE_PRICE";
           const hasInvalidZeroQty = Array.isArray(rec.items) && rec.items.length > 0 && rec.items.every(i => (Number(i.qty) || 0) <= 0);
-          // Zero-Quantity & Zero-Amount Guardrail: NEVER save 0 கிலோ phantom entries!
+          // Zero-Quantity & Zero-Amount Guardrail: NEVER save 0 கிலோ phantom entries (except standalone UPDATE_PRICE)!
           if ((isSaleRec && ((Number(rec.totalAmount) || 0) <= 0 || hasInvalidZeroQty)) || (rec.type === "ADD_STOCK" && hasInvalidZeroQty)) {
             continue;
           }
@@ -3904,17 +4002,38 @@
           if (!committedAnyMutation) pushUndoSnapshot();
           committedAnyMutation = true;
 
+          const fallbackMentionedPrice = extractUnitPriceMention(`${rec.rawTranscript || ""} ${parsed.uiDisplayText || ""}`);
+
+          if (isPriceUpdateRec && Array.isArray(rec.items)) {
+            rec.items.forEach(it => {
+              const newPrice = Number(it.unitPrice) || fallbackMentionedPrice || extractTamilTanglishAmount(rec.rawTranscript || "", 0);
+              const key = ensureInventoryItem(it.itemName, it.unit || "கிலோ", newPrice, true, 1);
+              if (key && state.inventory[key] && newPrice > 0) {
+                state.inventory[key].price = newPrice;
+                remainingParts.push(`${state.inventory[key].name} ₹${newPrice}/${state.inventory[key].unit}`);
+              }
+            });
+          }
+
           if (Array.isArray(rec.stockDelta)) {
             rec.stockDelta.forEach(s => {
-              const matchedLine = Array.isArray(rec.items) ? rec.items.find(i => i.itemName === s.itemName) : null;
+              const matchedLine = Array.isArray(rec.items)
+                ? (rec.items.find(i => toCanonicalTamilItemName(i.itemName) === toCanonicalTamilItemName(s.itemName)) || rec.items[0])
+                : null;
               const isRestockDelta = rec.type === "ADD_STOCK" || (s.change || 0) > 0;
-              const key = ensureInventoryItem(s.itemName, matchedLine?.unit || (isRestockDelta ? "கிலோ" : "பீஸ்"), matchedLine?.unitPrice || 0, isRestockDelta, Math.abs(s.change || 0));
+              const spokenUnitPrice = Number(matchedLine?.unitPrice) || (isRestockDelta ? fallbackMentionedPrice : 0) || 0;
+              const key = ensureInventoryItem(s.itemName, matchedLine?.unit || (isRestockDelta ? "கிலோ" : "பீஸ்"), spokenUnitPrice, isRestockDelta, Math.abs(s.change || 0));
               if (key && state.inventory[key]) {
                 const item = state.inventory[key];
                 const wasLow = getStockPct(item) < 5;
                 item.qty = Math.max(0, +(item.qty + (s.change || 0)).toFixed(2));
                 if (isRestockDelta) {
                   item.baselineQty = item.qty > 0 ? item.qty : 1;
+                  if (spokenUnitPrice > 0) {
+                    item.price = spokenUnitPrice;
+                  } else if (!item.price || Number(item.price) <= 0) {
+                    missingPriceItems.push({ key, name: item.name, unit: item.unit, addedQty: Math.abs(s.change || 0) });
+                  }
                 }
                 remainingParts.push(`${item.name} ${item.qty} ${item.unit}`);
                 if (!wasLow && getStockPct(item) < 5 && (s.change || 0) < 0) {
@@ -3942,9 +4061,10 @@
           }
 
           const itemSummary = Array.isArray(rec.items) && rec.items.length
-            ? rec.items.map(i => `${i.qty} ${i.unit} ${i.itemName}`).join(", ")
+            ? rec.items.map(i => `${i.qty || ""} ${i.unit || ""} ${i.itemName || ""}`.trim()).join(", ")
             : (parsed.uiDisplayText || rec.rawTranscript || "");
-          const prefix = rec.type === "ADD_STOCK" ? "வரவு: "
+          const prefix = isPriceUpdateRec ? "விலை: "
+                       : rec.type === "ADD_STOCK" ? "வரவு: "
                        : rec.type === "UDHAAR_PAID" ? `${rec.customerName || ""} வரவு: `
                        : resolvedMode === "UDHAAR" ? `${rec.customerName || ""} கடன்: `
                        : resolvedMode === "GPAY" ? `${rec.customerName ? rec.customerName + " " : ""}GPay: `
@@ -3966,6 +4086,24 @@
           playSaveChime();
           lastActionCompleted = true;
           lastValidUtterance = "";
+        }
+
+        if (missingPriceItems.length) {
+          const mp = missingPriceItems[0];
+          pendingContext = {
+            intent: "UPDATE_PRICE",
+            customerName: null,
+            qty: mp.addedQty,
+            unit: mp.unit,
+            items: [{ name: mp.name, key: mp.key, qty: mp.addedQty, unit: mp.unit }],
+            missingField: "unitPrice",
+            expiresAt: Date.now() + 45000
+          };
+          const askPriceText = currentLang === "en"
+            ? `Added ${mp.addedQty} ${localizeUnit(mp.unit)} ${localizeItemName(mp.name)} to stock! What is the price per ${localizeUnit(mp.unit)}, Annachi?`
+            : `${mp.name} ${mp.addedQty} ${mp.unit} சேர்த்துட்டேன்! ${mp.unit} என்ன விலைன்னு சொல்லுங்க அண்ணாச்சி?`;
+          speakTamil(askPriceText, askPriceText, { intent: "UPDATE_PRICE", isClarification: true });
+          return;
         }
 
         // Guarantee full real reply (buyer + items + mode + time + remaining stock) if LLM omitted text fields
