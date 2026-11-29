@@ -8,7 +8,7 @@
 export const DEFAULT_PROVIDER = "groq";
 
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
-const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.6-flash"];
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.6-flash", "gemini-2.5-flash"];
 
 function scoreParsedResponse(res, preferredProvider) {
   if (!res || !res.parsed) return -1;
@@ -51,7 +51,7 @@ async function callGroq({ systemPrompt, userContext, apiKey }) {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(8500),
         body: JSON.stringify(payload)
       });
 
@@ -91,7 +91,7 @@ async function callGemini({ systemPrompt, userContext, apiKey }) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(8500),
           body: JSON.stringify({
             contents: [{ parts: [{ text: `${systemPrompt}\n\nINPUT_JSON:\n${JSON.stringify(userContext)}` }] }],
             generationConfig: genConfig
@@ -154,7 +154,7 @@ export async function routeAIRequest({
     if (firstDone && scoreParsedResponse(firstDone, preferredProvider) >= 85) {
       await Promise.race([bothDone, new Promise(r => setTimeout(r, 450))]);
     } else {
-      await Promise.race([bothDone, new Promise(r => setTimeout(r, 5200))]);
+      await Promise.race([bothDone, new Promise(r => setTimeout(r, 8800))]);
     }
 
     if (candidates.length) {

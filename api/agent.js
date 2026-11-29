@@ -28,7 +28,7 @@ async function transcribeWithSarvam({ audioBase64, mimeType, targetLang, apiKey 
   const res = await fetch("https://api.sarvam.ai/speech-to-text", {
     method: "POST",
     headers: { "api-subscription-key": apiKey },
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(8500),
     body: form
   });
   const data = await res.json();
@@ -48,7 +48,7 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
   const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}` },
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(8500),
     body: form
   });
   const data = await res.json();
@@ -58,32 +58,41 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
 
 async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey }) {
   const { cleanMime } = buildAudioFileBlob(audioBase64, mimeType);
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(4500),
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { inlineData: { mimeType: cleanMime, data: audioBase64 } },
-            {
-              text: `Listen carefully to this ${targetLang === "en" ? "Indian English / Tanglish" : "Tamil / Tanglish"} Kirana shop voice clip. Transcribe ONLY what the speaker actually said as clean text (preserve customer names, grocery items, quantities, rupees, and questions like who bought today). Return ONLY JSON: {"transcript":"..."}`
-            }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1
-        }
-      })
+  const sttModels = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-2.5-flash"];
+  let lastErr = "Gemini STT unavailable";
+  for (const model of sttModels) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8500),
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { inlineData: { mimeType: cleanMime, data: audioBase64 } },
+              {
+                text: `Listen carefully to this ${targetLang === "en" ? "Indian English / Tanglish" : "Tamil / Tanglish"} Kirana shop voice clip. Transcribe ONLY what the speaker actually said as clean text (preserve customer names, grocery items, quantities, rupees, and questions like who bought today). Return ONLY JSON: {"transcript":"..."}`
+              }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.1
+          }
+        })
+      }
+    );
+    if (!res.ok) {
+      lastErr = `Gemini ${model} HTTP ${res.status}`;
+      continue;
     }
-  );
-  if (!res.ok) throw new Error(`Gemini STT HTTP ${res.status}`);
-  const data = await res.json();
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  return (JSON.parse(raw).transcript || "").toString().trim();
+    const data = await res.json();
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const parsed = JSON.parse(raw);
+    if (parsed?.transcript) return String(parsed.transcript).trim();
+  }
+  throw new Error(lastErr);
 }
 
 function pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscript, targetLang }) {
@@ -145,6 +154,7 @@ export default async function handler(req, res) {
   let sarvamText = "";
   let groqText = "";
   let geminiText = "";
+  const sttErrors = [];
 
   if (audioBase64) {
     const tasks = [];
@@ -163,31 +173,31 @@ export default async function handler(req, res) {
       tasks.push(
         transcribeWithSarvam({ audioBase64, mimeType, targetLang, apiKey: sarvamKey })
           .then(t => { sarvamText = t; markFast(t); })
-          .catch(err => console.warn("Sarvam STT failed:", err.message))
+          .catch(err => { sttErrors.push(`sarvam:${err.message}`); console.warn("Sarvam STT failed:", err.message); })
       );
     }
     if (groqKey) {
       tasks.push(
         transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, apiKey: groqKey })
           .then(t => { groqText = t; markFast(t); })
-          .catch(err => console.warn("Groq whisper-large-v3 failed:", err.message))
+          .catch(err => { sttErrors.push(`groq:${err.message}`); console.warn("Groq whisper-large-v3 failed:", err.message); })
       );
     }
     if (geminiKey) {
       tasks.push(
         transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey: geminiKey })
           .then(t => { geminiText = t; markFast(t); })
-          .catch(err => console.warn("Gemini audio STT failed:", err.message))
+          .catch(err => { sttErrors.push(`gemini:${err.message}`); console.warn("Gemini audio STT failed:", err.message); })
       );
     }
 
     const allDone = Promise.allSettled(tasks);
     if (tasks.length) {
-      // Wait for first valid STT transcript, then allow just 350ms grace for competing STT models (max 4.8s total)
+      // Wait for first valid STT transcript, then allow just 350ms grace for competing STT models (max 8.8s total)
       await Promise.race([
         fastWinnerSignal.then(() => Promise.race([allDone, new Promise(r => setTimeout(r, 350))])),
         allDone,
-        new Promise(r => setTimeout(r, 4800))
+        new Promise(r => setTimeout(r, 8800))
       ]);
     }
   }
@@ -200,12 +210,13 @@ export default async function handler(req, res) {
       ok: Boolean(finalTranscript),
       previewOnly: true,
       provider: best.source,
-      transcript: finalTranscript
+      transcript: finalTranscript,
+      sttErrors: finalTranscript ? undefined : sttErrors
     });
   }
 
   if (!finalTranscript) {
-    return res.status(200).json({ ok: false, reason: "EMPTY_AUDIO", fallbackTranscript });
+    return res.status(200).json({ ok: false, reason: "EMPTY_AUDIO", fallbackTranscript, sttErrors });
   }
 
   const now = new Date();

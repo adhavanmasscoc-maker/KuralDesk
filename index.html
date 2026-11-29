@@ -3735,7 +3735,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildAgentPayload({ transcript: payloadTranscript }))
-        }, 7500);
+        }, 11000);
         if (reqId !== latestRequestId) return;
 
         if (res.ok) {
@@ -4359,7 +4359,7 @@
               mimeType: recAudioMime,
               fallbackTranscript: fallbackText
             }))
-          }, 9500);
+          }, 15000);
           if (reqId !== latestRequestId) return;
 
           const data = res.ok ? await res.json() : await res.json().catch(() => null);
