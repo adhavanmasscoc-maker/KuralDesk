@@ -3041,7 +3041,30 @@
           const q = !hasCurrencyCue ? extractQty(lower, 1) : 1;
           const dynKey = "dyn_" + itemTitle.toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, "_").replace(/^_|_$/g, "");
           const unitLabel = /கிலோ|kg/i.test(lower) ? "கிலோ" : /லிட்டர்|litre/i.test(lower) ? "லிட்டர்" : /பாக்கெட்|packet/i.test(lower) ? "பாக்கெட்" : "பீஸ்";
-          const totalAmt = explicitRupees > 0 ? explicitRupees : +(q * 20).toFixed(2);
+          const existingDyn = state.inventory[dynKey];
+          const knownTotal = existingDyn && existingDyn.price > 0 ? +(q * existingDyn.price).toFixed(2) : 0;
+          const totalAmt = explicitRupees > 0 ? explicitRupees : knownTotal;
+          if (totalAmt <= 0) {
+            const isUdhaarAsk = /கடன்|உதார்|udhaar|kadan|account/i.test(lower);
+            const isGpayAsk = !isUdhaarAsk && /ஜிபே|gpay|google\s*pay|upi|online|phonepe|paytm|scan/i.test(lower);
+            const custAsk = /முருகன்|murugan/i.test(lower) ? "முருகன்" : /செல்வம்|selvam/i.test(lower) ? "செல்வம்" : null;
+            pendingContext = {
+              intent: isUdhaarAsk ? "SALE_UDHAAR" : isGpayAsk ? "SALE_GPAY" : "SALE_CASH",
+              customerName: custAsk,
+              qty: q,
+              unit: unitLabel,
+              items: [{ name: itemTitle, qty: q, unit: unitLabel }],
+              missingField: "amount",
+              expiresAt: Date.now() + 45000
+            };
+            lastActionCompleted = false;
+            if (currentLang === "en") {
+              speakTamil(`Annachi, what is the amount for ${itemTitle}?`, `Annachi, how many rupees for ${itemTitle}?`);
+            } else {
+              speakTamil(`அண்ணாச்சி, ${itemTitle} எவ்வளவு ரூபாய்னு சொல்லுங்க?`, `அண்ணாச்சி, ${itemTitle} மொத்தம் எவ்வளவு ரூபாய் ஆச்சுன்னு சொல்லுங்க?`);
+            }
+            return true;
+          }
           const unitPrice = q > 0 ? +(totalAmt / q).toFixed(2) : totalAmt;
           if (!state.inventory[dynKey]) {
             state.inventory[dynKey] = { name: itemTitle, qty: 20, maxCap: 20, unit: unitLabel, price: unitPrice, low: 5 };
