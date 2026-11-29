@@ -58,9 +58,11 @@ async function transcribeWithGroqWhisper({ audioBase64, mimeType, targetLang, ap
 
 async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, apiKey }) {
   const { cleanMime } = buildAudioFileBlob(audioBase64, mimeType);
-  const sttModels = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-2.5-flash"];
+  const sttModels = ["gemini-2.5-flash", "gemini-4-hydrogen", "gemini-3.8-flash"];
   let lastErr = "Gemini STT unavailable";
   for (const model of sttModels) {
+    const genCfg = { responseMimeType: "application/json", temperature: 0.1 };
+    if (model === "gemini-2.5-flash") genCfg.thinkingConfig = { thinkingBudget: 0 };
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -76,10 +78,7 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
               }
             ]
           }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1
-          }
+          generationConfig: genCfg
         })
       }
     );
@@ -97,10 +96,10 @@ async function transcribeWithGeminiAudio({ audioBase64, mimeType, targetLang, ap
 
 function pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscript, targetLang }) {
   const candidates = [
+    { source: "browser", text: fallbackTranscript },
     { source: "sarvam", text: sarvamText },
-    { source: "groq", text: groqText },
     { source: "gemini", text: geminiText },
-    { source: "browser", text: fallbackTranscript }
+    { source: "groq", text: groqText }
   ].filter(c => c.text && c.text.trim().length > 0);
 
   if (!candidates.length) return { text: "", source: null };
@@ -109,12 +108,15 @@ function pickBestTranscript({ sarvamText, groqText, geminiText, fallbackTranscri
   const scoreText = (c) => {
     const t = c.text.trim();
     let s = 0;
-    if (/[\u0B80-\u0BFF]/.test(t) && targetLang === "ta") s += 30;
-    if (t.length >= 4 && t.length <= 240) s += 15;
-    if (/(.)\1{5,}/.test(t)) s -= 40; // penalize Whisper repetition loops
-    if (c.source === "sarvam") s += 12;
-    if (c.source === "groq") s += 8;
-    if (c.source === "gemini") s += 6;
+    if (/[\u0B80-\u0BFF]/.test(t) && targetLang === "ta") s += 25;
+    if (/(கிலோ|லிட்டர்|பாக்கெட்|கட்டு|ரூபாய்|கடன்|ஜிபே|ரொக்கம்|ஸ்டாக்|வந்தது|வந்திருக்கு|வந்துருக்கு|வாங்க|அரிசி|பருப்பு|சர்க்கரை|வாழைப்பழம்|சீரக|பால்|kg|kilo|gpay|kadan|rice|sugar)/i.test(t)) s += 25;
+    if (t.length >= 4 && t.length <= 240) s += 12;
+    if (/(.)\1{5,}/.test(t)) s -= 45; // penalize Whisper repetition loops
+    if (/(குமால|புடா|சப்ஸ்கிரைப்|subscribe|thank you for watching|amara\.org|[^\u0000-\u007F\u0B80-\u0BFF\s])/i.test(t)) s -= 60; // penalize Whisper hallucinations & non-Tamil/Latin script artifacts
+    if (c.source === "browser") s += 18;
+    if (c.source === "sarvam") s += 16;
+    if (c.source === "gemini") s += 14;
+    if (c.source === "groq") s += 6;
     return s;
   };
 

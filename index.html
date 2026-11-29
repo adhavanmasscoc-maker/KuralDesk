@@ -3200,14 +3200,14 @@
       }
 
       // 3. Restock -> move to Stock tab + add in Tamil script + reset 100% baseline (no /50 cap)
-      if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|added|arrived|vanthuruchu|add\s*pannu|stock\s*add/i.test(lower)) {
+      if (/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வந்தது|வந்தாச்சு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|added|arrived|vanthuruchu|vandhuchu|add\s*pannu|stock\s*add/i.test(lower)) {
         const qty = extractQty(lower, 0);
         let key = matchItemAlias(lower);
         const finalQty = qty > 0 ? qty : 20;
         if (!key) {
           const guessedName = toCanonicalTamilItemName(
             cleanedText
-              .replace(/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|stock|added|arrived|vanthuruchu|add\s*pannu|pannu/gi, "")
+              .replace(/வந்து\s*இருக்கு|வந்துருக்கு|வந்திருக்கு|வந்தது|வந்தாச்சு|வரவு|சேர்|ஆட்\s*பண்ணு|ஸ்டாக்\s*ஏத்து|ஏத்து|stock|added|arrived|vanthuruchu|vandhuchu|add\s*pannu|pannu/gi, "")
               .replace(/\d+(?:\.\d+)?\s*(?:கிலோ|kg|லிட்டர்|litre|பாக்கெட்|packet|கட்டு)?/gi, "")
               .replace(/\s+/g, " ")
               .trim()
@@ -4303,13 +4303,19 @@
       if (!isListening) return;
       const dict = uiStrings[currentLang];
       const editedText = (document.getElementById("livePreviewInput")?.value || "").trim();
+      const capturedLiveText = deduplicateTranscript(editedText || recRecognitionText || fullTranscriptBuffer);
       const useManualEditedText = Boolean(isPreviewManuallyEdited && editedText);
+      const hasCleanLiveText = Boolean(capturedLiveText && capturedLiveText.replace(/\s+/g, "").length >= 3);
       const reqId = ++latestRequestId;
 
-      if (useManualEditedText) {
+      // Fast exact path: when user edited OR Desktop live detection already captured clean words,
+      // skip audio upload & Whisper STT completely (0ms STT wait, zero Whisper hallucinations!)
+      if (useManualEditedText || hasCleanLiveText) {
         stopActiveVoiceCapture(true);
+        recRecognitionText = "";
+        fullTranscriptBuffer = "";
         showProcessingState(false);
-        await processCommand(editedText, reqId);
+        await processCommand(capturedLiveText, reqId);
         return;
       }
 
@@ -4345,6 +4351,13 @@
       fullTranscriptBuffer = "";
 
       if (recordingCancelled || reqId !== latestRequestId) return;
+
+      // Also check after final speech flush in case final chunk arrived right as user tapped ✓
+      if (fallbackText && fallbackText.replace(/\s+/g, "").length >= 3) {
+        showProcessingState(false);
+        await processCommand(fallbackText, reqId);
+        return;
+      }
 
       if (audioBlob && audioBlob.size >= 500 && hasAudioSTT()) {
         try {
